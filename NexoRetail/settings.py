@@ -44,6 +44,7 @@ SHARED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'django.contrib.admin',
+    'corex_agent',  # API del Hub de CoreX (/corex/v1/) y estado de cada corralón
 ]
 
 # Aplicaciones que se replican por cada tenant (tus módulos del SaaS)
@@ -83,9 +84,12 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'corex_agent.middleware.TenantSuspendidoMiddleware',  # corralones suspendidos desde el Hub
 ]
 
 ROOT_URLCONF = 'NexoRetail.urls'
+# Dominio público (sin corralón): API del Hub y redirección a la landing
+PUBLIC_SCHEMA_URLCONF = 'NexoRetail.urls_public'
 
 # Router necesario para django-tenants
 DATABASE_ROUTERS = (
@@ -191,3 +195,33 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'dashboard'
 LOGOUT_REDIRECT_URL = 'login'
+
+
+# ==========================================
+# HUB DE COREX (ver customers/corex.py)
+# ==========================================
+
+COREX_SERVICIO = 'nexoretail'
+COREX_VERSION = '2.0'
+COREX_AGENT_TOKEN = os.getenv('COREX_AGENT_TOKEN', '')            # = "API token" del servicio en el Hub
+COREX_HUB_URL = os.getenv('COREX_HUB_URL', 'https://corexit.tech')
+COREX_HUB_INGEST_TOKEN = os.getenv('COREX_HUB_INGEST_TOKEN', '')  # lo muestra corex_setup en el Hub
+COREX_TENANT_NAME_FIELD = 'nombre'
+COREX_TENANT_FACTORY = 'customers.corex.crear_tenant'
+COREX_ADMIN_FACTORY = 'customers.corex.crear_admin'
+COREX_ON_ESTADO = 'customers.corex.al_cambiar_estado'
+COREX_METRICS_COLLECTOR = 'customers.corex.recolectar'
+
+# Los corralones viven en rtl<nombre>.corexit.tech (lo atiende Nginx)
+NEXO_TENANT_PREFIX = os.getenv('NEXO_TENANT_PREFIX', 'rtl')
+NEXO_TENANT_DOMAIN_BASE = os.getenv('NEXO_TENANT_DOMAIN_BASE', 'corexit.tech')
+NEXO_LANDING_URL = os.getenv('NEXO_LANDING_URL', 'https://corexit.tech/nexoretail/')
+
+# Email (invitación al administrador de cada corralón nuevo). Sin EMAIL_HOST
+# el link de invitación queda en la respuesta al Hub y no se manda mail.
+EMAIL_HOST = os.getenv('EMAIL_HOST', '')
+EMAIL_PORT = int(os.getenv('EMAIL_PORT', '587'))
+EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', '')
+EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
+EMAIL_USE_TLS = os.getenv('EMAIL_USE_TLS', 'True').lower() == 'true'
+DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'Nexo Retail <no-reply@corexit.tech>')

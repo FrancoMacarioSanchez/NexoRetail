@@ -47,6 +47,11 @@
             <h2 class="text-3xl font-extrabold tracking-tight">Hola de nuevo 👋</h2>
             <p class="text-sm text-slate-500 mt-2">Ingresá con tu usuario para continuar.</p>
 
+            {% if request.GET.definida %}
+            <div class="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 dark:bg-emerald-500/10 dark:border-emerald-500/30 p-3 text-sm text-emerald-700 dark:text-emerald-300" style="animation: nxSubir .35s ease both">
+                <b>¡Listo!</b> Tu contraseña quedó guardada. Ya podés ingresar.
+            </div>
+            {% endif %}
             {% if form.errors %}
             <div class="mt-6 rounded-xl border border-rose-200 bg-rose-50 dark:bg-rose-500/10 dark:border-rose-500/30 p-3 text-sm text-rose-700 dark:text-rose-300" style="animation: nxSubir .35s ease both">
                 <b>Datos incorrectos.</b> El usuario o la contraseña no son correctos.

@@ -5,7 +5,7 @@ from productos.views import ingreso_stock_view, procesar_factura_ia, guardar_ing
 from productos.views import inventario_view, producto_crear_view, producto_crear_editar_view, proveedores_view,categorias_view,proveedor_detalle_view, proveedor_eliminar_view, categoria_eliminar_view,subcategoria_eliminar_view
 from sales.views import clientes_view, cliente_crear_editar_view, descargar_remito_pdf,  pos_presupuesto_view, presupuestos_view, api_detalle_cliente, api_buscar_productos, presupuesto_detalle_view, actualizar_precios_presupuesto, presupuesto_editar_view,presupuesto_convertir_view, ventas_view,venta_detalle_view, envio_crear_editar_view,cliente_detalle_view
 from sales.views import envios_pendientes_view,cambiar_estado_envio, vehiculos_view,choferes_view, informes_gerencia_view,descargar_factura_pdf,chatbot_procesar_view
-from django.contrib.auth.views import LoginView, LogoutView
+from django.contrib.auth.views import LoginView, LogoutView, PasswordResetConfirmView
 from construccion.urls import urlpatterns_publicas
 from informes.views import informes_view
 
@@ -75,6 +75,16 @@ urlpatterns = [
     "login/",
     LoginView.as_view(template_name="registration/login.html"),
     name="login"
+    ),
+
+    # Link de invitación que se manda al administrador de un corralón nuevo (Hub de CoreX)
+    path(
+        "cuenta/definir/<uidb64>/<token>/",
+        PasswordResetConfirmView.as_view(
+            template_name="registration/definir_password.html",
+            success_url="/login/?definida=1",
+        ),
+        name="definir_password",
     ),
 
     path(
