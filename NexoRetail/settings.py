@@ -21,7 +21,7 @@ GEMINI_API_KEY = os.getenv('GEMINI_API_KEY')
 
 # SECURITY WARNING: don't run with debug turned on in production!
 # Si DEBUG en el .env es "True", será verdadero, de lo contrario será False.
-DEBUG = True #os.getenv('DEBUG', 'False').lower() == 'true'
+DEBUG = os.getenv('DEBUG', 'False').lower() == 'true'
 
 ALLOWED_HOSTS = ['*']
 
@@ -43,6 +43,7 @@ SHARED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'django.contrib.admin',
 ]
 
 # Aplicaciones que se replican por cada tenant (tus módulos del SaaS)
@@ -57,7 +58,8 @@ TENANT_APPS = [
     'productos',  # Inventario, Proveedores, Compras
     'sales',     # Ventas, Presupuestos, Clientes, Envíos
     'core',      # Empleados, Permisos, Informes
-    'aidy',
+    'construccion',  # Previsualizador de obra y cálculo de materiales
+    'informes',      # Informes de gestión
 ]
 
 INSTALLED_APPS = list(SHARED_APPS) + [
@@ -101,6 +103,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'construccion.context_processors.nexo',
             ],
         },
     },
@@ -117,9 +120,11 @@ WSGI_APPLICATION = 'NexoRetail.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django_tenants.postgresql_backend',
-        'NAME': os.getenv('DB_NAME', 'corexit_retail'),
-        'USER': os.getenv('DB_USER', 'corexit'),
-        'PASSWORD': os.getenv('DB_PASSWORD'),
+        # Valores por defecto = docker-compose.yml (desarrollo local).
+        # En producción se pisan con DATABASE_URL o DB_* en el .env.
+        'NAME': os.getenv('DB_NAME', 'constructora_db'),
+        'USER': os.getenv('DB_USER', 'postgres'),
+        'PASSWORD': os.getenv('DB_PASSWORD', 'postgrespassword'),
         'HOST': os.getenv('DB_HOST', '127.0.0.1'),
         'PORT': os.getenv('DB_PORT', '5432'),
     }
@@ -178,9 +183,11 @@ STATICFILES_DIRS = [
 ]
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 
-AIDY_GEMINI_MODEL = os.getenv(
-    "AIDY_GEMINI_MODEL",
-    "gemini-3.8-flash",
-)
+# ==========================================
+# LOGIN
+# ==========================================
+
+LOGIN_URL = 'login'
+LOGIN_REDIRECT_URL = 'dashboard'
+LOGOUT_REDIRECT_URL = 'login'

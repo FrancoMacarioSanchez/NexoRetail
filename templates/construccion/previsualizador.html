@@ -1,0 +1,191 @@
+{% extends 'base.html' %}
+{% block title %}Previsualizador de obra{% endblock %}
+
+{% block content %}
+{% include 'construccion/_obra_builder.html' %}
+
+<style>
+    @media print {
+        #sidebar, #topbar, .no-print, #nx-toasts { display: none !important; }
+        #main-content { overflow: visible !important; }
+        body { height: auto !important; overflow: visible !important; background: #fff !important; }
+        .print-full { grid-column: 1 / -1 !important; position: static !important; }
+        .obra-card { break-inside: avoid; box-shadow: none !important; }
+    }
+    .nx-contador { transition: color .3s ease; }
+    .nx-fila-mat { animation: nxSubir .35s cubic-bezier(.2,.8,.2,1) both; }
+</style>
+
+<div class="space-y-6">
+    <div class="flex flex-col lg:flex-row justify-between items-start lg:items-end gap-4">
+        <div>
+            <h2 class="text-2xl md:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">Previsualizador de obra</h2>
+            <p class="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-2xl">
+                Armá la obra por partes, ubicá puertas y ventanas arrastrándolas sobre los muros y el sistema calcula los materiales y el presupuesto.
+            </p>
+        </div>
+        <div class="flex flex-wrap gap-2 no-print">
+            <a href="{% url 'calculadora_publica' %}" target="_blank" class="px-4 py-2 rounded-xl text-sm font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:border-indigo-300 hover:text-indigo-600">🌐 Versión para clientes ↗</a>
+            <a href="{% url 'obra_mezclas' %}" class="px-4 py-2 rounded-xl text-sm font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:border-indigo-300 hover:text-indigo-600">⚗️ Mezclas</a>
+            <button type="button" data-informe class="px-4 py-2 rounded-xl text-sm font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:border-indigo-300 hover:text-indigo-600">📄 Informe PDF</button>
+            <button type="button" id="btn-vaciar" class="px-4 py-2 rounded-xl text-sm font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10">Vaciar</button>
+        </div>
+    </div>
+
+    {% if not hay_productos %}
+    <div class="rounded-2xl border border-amber-200 bg-amber-50 dark:bg-amber-500/10 dark:border-amber-500/30 p-4 text-sm text-amber-800 dark:text-amber-200">
+        <p class="font-bold mb-1">Todavía no hay productos preparados para obra.</p>
+        <p>Entrá a <a href="{% url 'inventario' %}" class="underline font-semibold">Productos</a>, editá ladrillos, cemento, cal, arena, etc. y completá <b>📐 Datos para obra</b>. Mientras tanto podés dibujar la obra y ver las cantidades.</p>
+    </div>
+    {% endif %}
+
+    <div class="grid grid-cols-1 2xl:grid-cols-[minmax(0,1fr)_420px] xl:grid-cols-[minmax(0,1fr)_380px] gap-6 items-start">
+        <div class="space-y-5 min-w-0">
+            <section class="nx-card p-5">
+                <h3 class="text-sm font-bold text-slate-800 dark:text-white">Materiales base de las mezclas</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">Qué producto se usa cuando una mezcla lleva cemento, cal, arena o piedra.</p>
+                <div id="obra-basicos" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+            </section>
+
+            <section class="no-print">
+                <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Agregar a la obra</p>
+                <div id="obra-botones" class="flex flex-wrap gap-2"></div>
+            </section>
+
+            <div id="obra-elementos" class="space-y-5"></div>
+            <div id="obra-vacio" class="hidden text-center py-16 rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-800 text-slate-400">
+                <div class="text-4xl mb-2">🏗️</div><p class="text-sm">Agregá un muro, una losa o un piso para empezar.</p>
+            </div>
+        </div>
+
+        <aside class="xl:sticky xl:top-0 space-y-4 print-full">
+            <section class="nx-card overflow-hidden">
+                <div class="nx-card-h"><h3>Materiales a comprar</h3><span id="estado-calculo" class="text-xs text-slate-400"></span></div>
+                <div class="max-h-[52vh] overflow-y-auto">
+                    <table class="nx-tabla">
+                        <thead><tr><th>Producto</th><th class="num">Cant.</th><th class="num">Subtotal</th></tr></thead>
+                        <tbody id="resumen-cuerpo"></tbody>
+                    </table>
+                </div>
+                <div class="px-5 py-4 border-t border-slate-100 dark:border-slate-800 space-y-1 text-sm">
+                    <div class="flex justify-between text-slate-500"><span>Neto</span><span id="tot-neto" class="tabular-nums">$ 0</span></div>
+                    <div class="flex justify-between text-slate-500"><span>IVA</span><span id="tot-iva" class="tabular-nums">$ 0</span></div>
+                    <div class="flex justify-between items-baseline pt-1"><span class="font-bold text-slate-800 dark:text-white">Total</span>
+                        <span id="tot-total" class="nx-contador text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white tabular-nums">$ 0</span></div>
+                </div>
+                <div class="px-5 pb-5 no-print">
+                    <button type="button" id="btn-presupuesto" disabled
+                            class="w-full py-3 rounded-xl text-white font-bold text-sm bg-gradient-to-br from-indigo-500 to-violet-600 shadow-lg shadow-indigo-500/25 hover:shadow-xl hover:-translate-y-px transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:translate-y-0">
+                        🛒 Pasar a presupuesto
+                    </button>
+                    <button type="button" data-informe class="w-full mt-2 py-2.5 rounded-xl text-sm font-semibold text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:border-indigo-300 hover:text-indigo-600 transition">
+                        📄 Descargar informe detallado (PDF)
+                    </button>
+                    <p class="text-[11px] text-slate-400 mt-2 text-center">El presupuesto guarda el detalle de la obra: vas a poder bajar el informe también desde ahí.</p>
+                </div>
+            </section>
+            <section id="avisos-globales" class="hidden rounded-2xl border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 p-4 text-xs text-amber-800 dark:text-amber-200 space-y-1"></section>
+            <p class="text-[11px] leading-relaxed text-slate-400 px-1">Cantidades estimativas según las <a href="{% url 'obra_mezclas' %}" class="underline">mezclas</a> configuradas. Conviene sumar un margen y validar con el profesional de la obra.</p>
+        </aside>
+    </div>
+</div>
+
+{{ productos_json|json_script:"data-productos" }}
+{{ mezclas_json|json_script:"data-mezclas" }}
+
+<script>
+(function () {
+    const fmtNum = (n, d = 2) => new Intl.NumberFormat('es-AR', { maximumFractionDigits: d }).format(Number(n) || 0);
+    const fmtPesos = n => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(Number(n) || 0);
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const estado = document.getElementById('estado-calculo');
+
+    // Cuenta animada para el total
+    const totalEl = document.getElementById('tot-total');
+    let totalActual = 0;
+    function animarTotal(destino) {
+        const desde = totalActual, t0 = performance.now(), dur = 600;
+        totalActual = destino;
+        const paso = t => {
+            const p = Math.min((t - t0) / dur, 1), e = 1 - Math.pow(1 - p, 3);
+            totalEl.textContent = fmtPesos(desde + (destino - desde) * e);
+            if (p < 1) requestAnimationFrame(paso);
+        };
+        requestAnimationFrame(paso);
+    }
+
+    const obra = NexoObra({
+        productos: JSON.parse(document.getElementById('data-productos').textContent),
+        mezclas: JSON.parse(document.getElementById('data-mezclas').textContent),
+        urlCalcular: "{% url 'obra_calcular' %}",
+        csrf: "{{ csrf_token }}",
+        claveBorrador: 'nexo_obra_borrador_v1',
+        raiz: { basicos: 'obra-basicos', botones: 'obra-botones', elementos: 'obra-elementos', vacio: 'obra-vacio' },
+        onCalculando: () => estado.textContent = 'Calculando…',
+        onError: e => estado.textContent = '⚠ ' + e.message,
+        onResultado: data => {
+            estado.textContent = '';
+            const cuerpo = document.getElementById('resumen-cuerpo');
+            cuerpo.innerHTML = data.materiales.length ? data.materiales.map((m, i) => {
+                const cant = m.unidades === null ? '<span class="text-amber-600">?</span>'
+                    : `${fmtNum(m.unidades, m.fraccionable ? 2 : 0)} <span class="text-slate-400 text-xs">${esc(m.unidad_venta || '')}</span>`;
+                const stock = (m.unidades !== null && !m.stock_suficiente) ? `<span class="block text-[10px] font-bold text-rose-600">Stock: ${fmtNum(m.stock)}</span>` : '';
+                return `<tr class="nx-fila-mat" style="animation-delay:${i * 30}ms">
+                    <td><span class="block font-semibold text-slate-800 dark:text-slate-100 leading-tight">${esc(m.nombre)}</span>
+                        <span class="text-[10px] text-slate-400">${esc(m.rol_nombre)} · necesita ${fmtNum(m.cantidad_necesaria, m.unidad_base === 'un' ? 0 : 2)} ${m.unidad_base}</span></td>
+                    <td class="num font-bold">${cant}${stock}</td>
+                    <td class="num">${fmtPesos(m.subtotal_con_iva)}</td></tr>`;
+            }).join('') : `<tr><td colspan="3" class="nx-vacio">Sin materiales todavía.</td></tr>`;
+            document.getElementById('tot-neto').textContent = fmtPesos(data.totales.neto);
+            document.getElementById('tot-iva').textContent = fmtPesos(data.totales.iva);
+            animarTotal(data.totales.total);
+            const avisos = document.getElementById('avisos-globales');
+            avisos.classList.toggle('hidden', !data.advertencias.length);
+            avisos.innerHTML = data.advertencias.map(a => `<p>⚠ ${esc(a)}</p>`).join('');
+            document.getElementById('btn-presupuesto').disabled = !data.materiales.some(m => m.unidades !== null && m.unidades > 0);
+        },
+    });
+    obra.iniciar();
+
+    document.getElementById('btn-vaciar').addEventListener('click', () => {
+        if (obra.estado.elementos.length && confirm('¿Vaciar la obra? Se quitan todos los elementos.')) obra.vaciar();
+    });
+
+    document.getElementById('btn-presupuesto').addEventListener('click', () => {
+        const r = obra.resultado;
+        if (!r) return;
+        const productos = r.materiales.filter(m => m.unidades !== null && m.unidades > 0).map(m => ({
+            producto_id: m.producto_id, nombre: m.nombre, cantidad: m.unidades, precio: m.precio, alicuota: m.alicuota,
+        }));
+        if (!productos.length) return;
+        try { sessionStorage.setItem('nexo_budget_import', JSON.stringify({ origen: 'previsualizador', productos, obra: obra.estado })); }
+        catch (e) { alert('El navegador no permitió pasar los datos al POS.'); return; }
+        location.href = "{% url 'pos_presupuesto' %}";
+    });
+
+    // ---------------- Informe PDF ----------------
+    document.querySelectorAll('[data-informe]').forEach(btn => btn.addEventListener('click', async () => {
+        if (!obra.estado.elementos.length) { nx.toast('Agregá al menos una parte de la obra.'); return; }
+        const texto = btn.innerHTML;
+        btn.disabled = true; btn.innerHTML = 'Generando…';
+        try {
+            const r = await fetch("{% url 'obra_informe' %}", {
+                method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': "{{ csrf_token }}" },
+                body: JSON.stringify({ proyecto: obra.estado }),
+            });
+            if (!r.ok) throw new Error((await r.json()).error || 'No se pudo generar el informe.');
+            const nombre = (r.headers.get('Content-Disposition') || '').match(/filename="([^"]+)"/)?.[1] || 'informe-obra.pdf';
+            const url = URL.createObjectURL(await r.blob());
+            const a = Object.assign(document.createElement('a'), { href: url, download: nombre });
+            document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 4000);
+            nx.toast('Informe descargado.');
+        } catch (e) {
+            alert(e.message);
+        } finally {
+            btn.disabled = false; btn.innerHTML = texto;
+        }
+    }));
+})();
+</script>
+{% endblock %}

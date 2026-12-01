@@ -1,0 +1,36 @@
+{% load nx %}
+<div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+    <div class="nx-card xl:col-span-2 overflow-hidden">
+        <div class="nx-card-h"><h3>Clientes del período</h3><span class="text-xs text-slate-400">{{ d.activos }} cliente{{ d.activos|pluralize }} con compras</span></div>
+        <div class="overflow-x-auto max-h-[620px]">
+            <table class="nx-tabla">
+                <thead><tr><th>Cliente</th><th class="num">Compras</th><th class="num">Ticket</th><th class="num">Ganancia</th><th class="num">Deuda</th><th class="num">Total</th><th class="num">Última</th></tr></thead>
+                <tbody>
+                {% for f in d.filas %}
+                <tr>
+                    <td>{% if f.id %}<a href="{% url 'cliente_detalle' f.id %}" class="font-semibold hover:text-indigo-600">{{ f.nombre }}</a>{% else %}<span class="font-semibold text-slate-500">{{ f.nombre }}</span>{% endif %}
+                        {% if f.cuit %}<span class="block text-[11px] text-slate-400">{{ f.cuit }}</span>{% endif %}</td>
+                    <td class="num">{{ f.n }}</td>
+                    <td class="num">{{ f.ticket|pesos }}</td>
+                    <td class="num text-emerald-600">{{ f.ganancia|pesos }}</td>
+                    <td class="num {% if f.deuda %}text-rose-600 font-semibold{% else %}text-slate-300{% endif %}">{{ f.deuda|pesos }}</td>
+                    <td class="num font-bold">{{ f.total|pesos }}</td>
+                    <td class="num text-slate-500">{{ f.ultima|date:'d/m/y' }}</td>
+                </tr>
+                {% empty %}<tr><td colspan="7" class="nx-vacio">Sin ventas en el período.</td></tr>{% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <div class="nx-card overflow-hidden">
+        <div class="nx-card-h"><h3>Cuentas por cobrar</h3><span class="text-xs text-slate-400">histórico</span></div>
+        <div class="divide-y divide-slate-100 dark:divide-slate-800">
+            {% for c in d.deudores %}
+            <div class="px-5 py-3 flex items-center justify-between gap-3">
+                <div class="min-w-0"><p class="text-sm font-semibold truncate">{{ c.nombre }}</p><p class="text-[11px] text-slate-400">{{ c.n }} venta{{ c.n|pluralize }} impaga{{ c.n|pluralize }} · última {{ c.desde|date:'d/m/y' }}</p></div>
+                <p class="text-sm font-bold text-rose-600 tabular-nums">{{ c.deuda|pesos }}</p>
+            </div>
+            {% empty %}<p class="nx-vacio">Nadie debe nada. 🎉</p>{% endfor %}
+        </div>
+    </div>
+</div>

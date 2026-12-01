@@ -28,5 +28,7 @@ class ProductoSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'sku', 'codigo_barras', 'nombre', 'costo', 'precio', 'alicuota',
             'categoria', 'categoria_nombre', 'subcategoria', 'subcategoria_nombre',
-            'unidad_medida', 'proveedores', 'stock_actual', 'stock_critico'
+            'unidad_medida', 'proveedores', 'stock_actual', 'stock_critico',
+            'rol_construccion', 'largo_cm', 'ancho_cm', 'alto_cm', 'peso_kg',
+            'contenido_por_unidad', 'rendimiento_m2',
         ]

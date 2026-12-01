@@ -1,9 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
+    {% include 'partials/_head.html' %}
     <title>
         POS -
         {% if es_edicion %}
@@ -12,38 +10,9 @@
             Crear Presupuesto
         {% endif %}
     </title>
-
-    <script>
-        if (
-            localStorage.getItem('color-theme') === 'dark' ||
-            (
-                !('color-theme' in localStorage) &&
-                window.matchMedia('(prefers-color-scheme: dark)').matches
-            )
-        ) {
-            document.documentElement.classList.add('dark');
-        } else {
-            document.documentElement.classList.remove('dark');
-        }
-    </script>
-
-    <script src="https://cdn.tailwindcss.com"></script>
-
-    <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    colors: {
-                        accent: '#2563eb'
-                    }
-                }
-            }
-        }
-    </script>
 </head>
 
-<body class="bg-gray-50 dark:bg-gray-900 text-gray-800 dark:text-gray-200 h-screen flex flex-col transition-colors duration-200">
+<body class="nx-entrada bg-gray-50 dark:bg-gray-900 text-gray-800 dark:text-gray-200 h-screen flex flex-col transition-colors duration-200">
 
     <!-- =========================================================
          HEADER
@@ -532,14 +501,14 @@
 
 
         // =========================================================
-        // CARGAR DATOS DESDE AIDY
+        // CARGAR ITEMS IMPORTADOS (Previsualizador de obra)
         // =========================================================
 
-        function cargarPresupuestoDesdeAidy() {
+        function cargarPresupuestoImportado() {
 
             const raw =
                 sessionStorage.getItem(
-                    'aidy_budget_import'
+                    'nexo_budget_import'
                 );
 
             if (!raw) {
@@ -547,24 +516,30 @@
             }
 
             console.log(
-                '[AIDY] Presupuesto recibido:',
+                '[Importación] Presupuesto recibido:',
                 raw
             );
 
             try {
 
-                const aidyData =
+                const importData =
                     JSON.parse(raw);
 
+                // Detalle de obra del Previsualizador: se guarda junto al presupuesto
+                if (importData.obra && Array.isArray(importData.obra.elementos) && importData.obra.elementos.length) {
+                    window.obraImportada = importData.obra;
+                    mostrarAvisoObra(importData.obra.elementos.length);
+                }
+
                 const productos =
-                    aidyData.products ||
-                    aidyData.productos ||
+                    importData.products ||
+                    importData.productos ||
                     [];
 
                 const clienteNombre =
                     (
-                        aidyData.cliente ||
-                        aidyData.cliente_nombre ||
+                        importData.cliente ||
+                        importData.cliente_nombre ||
                         ''
                     )
                     .toString()
@@ -581,39 +556,39 @@
                 ) {
 
                     productos.forEach(
-                        productoAidy => {
+                        itemImportado => {
 
                             const productoId =
-                                productoAidy.producto_id ??
-                                productoAidy.id ??
-                                productoAidy.pk;
+                                itemImportado.producto_id ??
+                                itemImportado.id ??
+                                itemImportado.pk;
 
                             const nombre =
-                                productoAidy.nombre ??
-                                productoAidy.name ??
-                                productoAidy.descripcion ??
+                                itemImportado.nombre ??
+                                itemImportado.name ??
+                                itemImportado.descripcion ??
                                 '';
 
                             const cantidad =
                                 Number(
-                                    productoAidy.cantidad ??
-                                    productoAidy.quantity ??
+                                    itemImportado.cantidad ??
+                                    itemImportado.quantity ??
                                     1
                                 );
 
                             const precio =
                                 Number(
-                                    productoAidy.precio ??
-                                    productoAidy.precio_unitario ??
-                                    productoAidy.price ??
-                                    productoAidy.venta ??
+                                    itemImportado.precio ??
+                                    itemImportado.precio_unitario ??
+                                    itemImportado.price ??
+                                    itemImportado.venta ??
                                     0
                                 );
 
                             const alicuota =
                                 Number(
-                                    productoAidy.alicuota ??
-                                    productoAidy.iva ??
+                                    itemImportado.alicuota ??
+                                    itemImportado.iva ??
                                     0
                                 );
 
@@ -621,8 +596,8 @@
                             if (!productoId) {
 
                                 console.warn(
-                                    '[AIDY] Producto sin ID:',
-                                    productoAidy
+                                    '[Importación] Producto sin ID:',
+                                    itemImportado
                                 );
 
                                 return;
@@ -632,8 +607,8 @@
                             if (!nombre) {
 
                                 console.warn(
-                                    '[AIDY] Producto sin nombre:',
-                                    productoAidy
+                                    '[Importación] Producto sin nombre:',
+                                    itemImportado
                                 );
 
                                 return;
@@ -693,7 +668,7 @@
 
                 if (clienteNombre) {
 
-                    seleccionarClienteAidy(
+                    seleccionarClienteImportado(
                         clienteNombre
                     );
 
@@ -712,12 +687,12 @@
                 // =================================================
 
                 sessionStorage.removeItem(
-                    'aidy_budget_import'
+                    'nexo_budget_import'
                 );
 
 
                 console.log(
-                    '[AIDY] Presupuesto cargado correctamente.'
+                    '[Importación] Presupuesto cargado correctamente.'
                 );
 
                 return true;
@@ -725,12 +700,12 @@
             } catch (error) {
 
                 console.error(
-                    '[AIDY] Error cargando presupuesto:',
+                    '[Importación] Error cargando presupuesto:',
                     error
                 );
 
                 alert(
-                    'No se pudieron cargar los datos del presupuesto enviado por Aidy.'
+                    'No se pudieron cargar los materiales enviados desde el Previsualizador.'
                 );
 
                 return false;
@@ -740,10 +715,10 @@
 
 
         // =========================================================
-        // SELECCIONAR CLIENTE DESDE AIDY
+        // SELECCIONAR CLIENTE IMPORTADO
         // =========================================================
 
-        function seleccionarClienteAidy(
+        function seleccionarClienteImportado(
             nombreBuscado
         ) {
 
@@ -822,18 +797,18 @@
                     mejorCoincidencia.value;
 
                 console.log(
-                    '[AIDY] Cliente seleccionado:',
+                    '[Importación] Cliente seleccionado:',
                     mejorCoincidencia.textContent.trim()
                 );
 
             } else {
 
                 console.warn(
-                    '[AIDY] No encontré al cliente:',
+                    '[Importación] No encontré al cliente:',
                     nombreBuscado
                 );
 
-                mostrarAvisoClienteAidy(
+                mostrarAvisoClienteImportado(
                     nombreBuscado
                 );
 
@@ -843,10 +818,24 @@
 
 
         // =========================================================
+        // AVISO: PRESUPUESTO CON DETALLE DE OBRA
+        // =========================================================
+
+        function mostrarAvisoObra(partes) {
+            const aviso = document.createElement('div');
+            aviso.className = 'fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-indigo-600 text-white text-sm font-semibold shadow-xl';
+            aviso.style.animation = 'nxSubir .4s ease both';
+            aviso.textContent = `📐 Presupuesto armado desde el previsualizador (${partes} parte${partes === 1 ? '' : 's'} de obra). Al guardarlo queda el informe detallado.`;
+            document.body.appendChild(aviso);
+            setTimeout(() => { aviso.style.transition = 'opacity .4s'; aviso.style.opacity = '0'; setTimeout(() => aviso.remove(), 400); }, 6000);
+        }
+
+
+        // =========================================================
         // AVISO CLIENTE
         // =========================================================
 
-        function mostrarAvisoClienteAidy(
+        function mostrarAvisoClienteImportado(
             nombre
         ) {
 
@@ -888,7 +877,7 @@
             () => {
 
                 const cargado =
-                    cargarPresupuestoDesdeAidy();
+                    cargarPresupuestoImportado();
 
                 if (!cargado && carrito.length > 0) {
 
@@ -1429,6 +1418,9 @@
 
 
             const payload = {
+
+                obra:
+                    window.obraImportada || null,
 
                 cliente_id:
                     clienteId,

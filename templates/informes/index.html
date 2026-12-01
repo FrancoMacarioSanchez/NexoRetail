@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+{% block title %}Informes{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+        <div>
+            <h2 class="text-2xl md:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">Informes</h2>
+            <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Ventas, productos, clientes, stock y operación en un solo lugar.</p>
+        </div>
+    </div>
+
+    <div id="informe-cuerpo" class="space-y-6">
+        {% include 'informes/_cuerpo.html' %}
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+    // Gráficos: se recrean cada vez que HTMX cambia de sección o período
+    window.nxGraficos = window.nxGraficos || {};
+    window.nxGrafico = function (id, tipo, datos, opciones) {
+        const canvas = document.getElementById(id);
+        if (!canvas || !window.Chart) return;
+        if (nxGraficos[id]) nxGraficos[id].destroy();
+        const oscuro = document.documentElement.classList.contains('dark');
+        Chart.defaults.font.family = 'Inter, system-ui, sans-serif';
+        Chart.defaults.color = oscuro ? '#94a3b8' : '#64748b';
+        Chart.defaults.borderColor = oscuro ? 'rgba(148,163,184,.08)' : 'rgba(15,23,42,.06)';
+        const pesos = v => '$ ' + new Intl.NumberFormat('es-AR', { maximumFractionDigits: 0 }).format(v);
+        const base = {
+            responsive: true, maintainAspectRatio: false,
+            animation: { duration: 900, easing: 'easeOutQuart' },
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+                legend: { display: tipo === 'doughnut', position: 'bottom', labels: { usePointStyle: true, boxWidth: 8, padding: 14 } },
+                tooltip: {
+                    backgroundColor: oscuro ? '#0f172a' : '#fff', titleColor: oscuro ? '#fff' : '#0f172a',
+                    bodyColor: oscuro ? '#cbd5e1' : '#334155', borderColor: oscuro ? '#1e293b' : '#e2e8f0', borderWidth: 1,
+                    padding: 12, cornerRadius: 12, boxPadding: 4,
+                    callbacks: (opciones && opciones.moneda) ? { label: c => ` ${c.dataset.label ? c.dataset.label + ': ' : ''}${pesos(c.parsed.y ?? c.parsed)}` } : {},
+                },
+            },
+            scales: tipo === 'doughnut' ? {} : {
+                x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkipPadding: 14 } },
+                y: { beginAtZero: true, ticks: (opciones && opciones.moneda) ? { callback: v => pesos(v) } : {}, border: { display: false } },
+            },
+        };
+        if (opciones && opciones.horizontal) { base.indexAxis = 'y'; base.scales.x.grid.display = true; base.scales.y.grid = { display: false }; }
+        nxGraficos[id] = new Chart(canvas, { type: tipo, data: datos, options: Object.assign(base, (opciones && opciones.extra) || {}) });
+    };
+    window.nxColores = ['#6366f1', '#a855f7', '#ec4899', '#f59e0b', '#10b981', '#06b6d4', '#f43f5e', '#84cc16', '#64748b'];
+    window.nxDegradado = function (id, color) {
+        const c = document.getElementById(id);
+        if (!c) return color;
+        const g = c.getContext('2d').createLinearGradient(0, 0, 0, c.clientHeight || 300);
+        g.addColorStop(0, color + '55'); g.addColorStop(1, color + '00');
+        return g;
+    };
+    document.dispatchEvent(new Event('nx:graficos-listos'));
+</script>
+{% endblock %}

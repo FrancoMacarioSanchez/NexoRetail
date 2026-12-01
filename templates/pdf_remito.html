@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Comprobante {{ venta.tipo_factura }} - {{ venta.id }}</title>
+    <style>
+        @page {
+            size: A4;
+            margin: 10mm;
+        }
+        body {
+            font-family: 'Helvetica', 'Arial', sans-serif;
+            font-size: 11px;
+            color: #000;
+            line-height: 1.3;
+        }
+        
+        /* Utilidades */
+        .text-center { text-align: center; }
+        .text-right { text-align: right; }
+        .text-left { text-align: left; }
+        .bold { font-weight: bold; }
+        .mb-5 { margin-bottom: 5px; }
+        .mb-10 { margin-bottom: 10px; }
+
+        /* Estructuras principales */
+        .tabla-layout {
+            width: 100%;
+            border-collapse: collapse;
+            border: 1px solid #000;
+        }
+        .tabla-layout td {
+            vertical-align: top;
+            padding: 10px;
+        }
+        
+        /* Caja central de la letra (A, B, C, X) */
+        .contenedor-encabezado {
+            position: relative;
+            margin-bottom: 10px;
+        }
+        .caja-letra {
+            position: absolute;
+            top: -1px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 46px;
+            height: 48px;
+            background-color: white;
+            border: 1px solid #000;
+            border-top: none; /* Se funde con el borde superior de la tabla */
+            text-align: center;
+        }
+        .caja-letra .letra {
+            font-size: 32px;
+            font-weight: bold;
+            line-height: 36px;
+        }
+        .caja-letra .codigo {
+            font-size: 8px;
+            border-top: 1px solid #000;
+        }
+
+        /* Bloques de información */
+        .info-box {
+            border: 1px solid #000;
+            padding: 5px;
+            margin-bottom: 5px;
+        }
+        
+        /* Barra de metadatos */
+        .meta-bar {
+            display: table;
+            width: 100%;
+            border: 1px solid #000;
+            margin-bottom: 5px;
+            font-size: 9px;
+        }
+        .meta-cell {
+            display: table-cell;
+            padding: 4px;
+        }
+
+        /* Tabla de Productos */
+        .tabla-productos {
+            width: 100%;
+            border-collapse: collapse;
+            border: 1px solid #000;
+            margin-bottom: 5px;
+        }
+        .tabla-productos th {
+            border: 1px solid #000;
+            background-color: #f5f5f5;
+            padding: 4px;
+            font-size: 10px;
+        }
+        .tabla-productos td {
+            border-right: 1px solid #000;
+            border-left: 1px solid #000;
+            padding: 4px;
+        }
+        /* Fila espaciadora para forzar altura mínima */
+        .espaciador-tabla {
+            height: 120px; 
+        }
+
+        /* Bloque de Totales */
+        .tabla-totales {
+            width: 100%;
+            border-collapse: collapse;
+            border: 1px solid #000;
+            margin-bottom: 10px;
+        }
+        .tabla-totales td {
+            vertical-align: top;
+        }
+        .sello-estado {
+            position: absolute;
+            top: 20px;
+            left: 20%;
+            font-size: 50px;
+            color: rgba(150, 150, 150, 0.4);
+            transform: rotate(-15deg);
+            font-weight: bold;
+            border: 4px solid rgba(150, 150, 150, 0.4);
+            padding: 5px 15px;
+            letter-spacing: 5px;
+        }
+
+        /* Legales */
+        .legales {
+            font-size: 8px;
+            text-align: justify;
+            line-height: 1.1;
+            margin-bottom: 10px;
+        }
+
+        /* AFIP */
+        .afip-box {
+            text-align: right;
+            font-size: 11px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 1. Encabezado principal dividido -->
+    <div class="contenedor-encabezado">
+        <table class="tabla-layout">
+            <tr>
+                <td style="width: 50%; border-right: 1px solid #000;">
+                    <div style="font-size: 18px; font-weight: bold; margin-bottom: 10px;">NUEVA CASA S.A.</div>
+                    <div>C.U.I.T: 30-68856313-10</div>
+                    <div>RESPONSABLE INSCRIPTO</div>
+                    <div>INGRESOS BRUTOS C.M.: 902-142998-50</div>
+                    <div>Inicio de Actividades 04/2001.</div>
+                </td>
+                <td style="width: 50%; padding-left: 30px;">
+                    <div style="font-size: 18px; font-weight: bold; margin-bottom: 10px;">
+                        {% if venta.tipo_factura == 'X' %}REMITO / COMPROBANTE INTERNO{% else %}FACTURA ELECTRONICA{% endif %}
+                    </div>
+                    <div><strong>Comp.:</strong> {{ venta.punto_venta }}-{{ venta.id|stringformat:"08d" }}</div>
+                    <div><strong>Fecha:</strong> {{ fecha_emision }}</div>
+                    <div><strong>Vencimiento:</strong> {% if venta.fecha_vencimiento_cae %}{{ venta.fecha_vencimiento_cae|date:"d/m/y" }}{% else %}{{ fecha_emision }}{% endif %}</div>
+                    <div>Original</div>
+                    <div>Hoja 1 de 1</div>
+                    <div>Entrega en Depósito</div>
+                </td>
+            </tr>
+        </table>
+        
+        <!-- Recuadro central superpuesto con la Letra -->
+        <div class="caja-letra">
+            <div class="letra">{{ venta.tipo_factura }}</div>
+            <div class="codigo">Código 1</div>
+        </div>
+    </div>
+
+    <!-- 2. Datos del Cliente -->
+    <div class="info-box">
+        <div style="font-weight: bold; font-size: 12px; margin-bottom: 3px;">
+            {% if venta.cliente %}
+                {{ venta.cliente.nombre }} {{ venta.cliente.apellido|default_if_none:"" }}
+            {% else %}
+                Consumidor Final
+            {% endif %}
+        </div>
+        <div class="mb-5">
+            {% if venta.cliente %}
+                {{ venta.cliente.direcciones|default:"Sin dirección registrada" }}
+            {% else %}
+                Sin domicilio
+            {% endif %}
+        </div>
+        <div>
+            <strong>IVA.:</strong> {% if venta.cliente %}{{ venta.cliente.get_condicion_fiscal_display|upper }}{% else %}CONSUMIDOR FINAL{% endif %}
+            &nbsp;&nbsp;&nbsp;-&nbsp;&nbsp;&nbsp;
+            <strong>CUIT.:</strong> {% if venta.cliente %}{{ venta.cliente.cuit|default:"00000000000" }}{% else %}00000000000{% endif %}
+            &nbsp;&nbsp;&nbsp;-&nbsp;&nbsp;&nbsp;
+            <strong>CONDICIÓN:</strong> {{ venta.medio_pago.nombre|upper|default:"NO ESPECIFICADO" }}
+        </div>
+    </div>
+
+    <!-- 3. Barra de Metadatos (Operador, Vendedor, etc.) -->
+    <div class="meta-bar">
+        <div class="meta-cell" style="width: 15%;"><strong>ORDEN DE COMPRA:</strong></div>
+        <div class="meta-cell" style="width: 15%;"><strong>Operador:</strong> SISTEMA</div>
+        <div class="meta-cell" style="width: 15%;"><strong>Autorización:</strong> ACO</div>
+        <div class="meta-cell" style="width: 30%;"><strong>Consulta sobre Entregas:</strong> 1127904926</div>
+        <div class="meta-cell" style="width: 25%;"><strong>Vendedor:</strong> {{ venta.vendedor.username|upper|default:"MOSTRADOR" }}</div>
+    </div>
+
+    <!-- 4. Tabla de Productos -->
+    <table class="tabla-productos">
+        <thead>
+            <tr>
+                <th style="width: 12%;">Código</th>
+                <th style="width: 40%; text-align: left;">Descripción</th>
+                <th style="width: 10%;">Cantidad</th>
+                <th style="width: 13%;">Fecha Prob. Ent.</th>
+                <th style="width: 12%; text-align: right;">Precio Unit.</th>
+                <th style="width: 13%; text-align: right;">Precio Total</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for detalle in detalles %}
+            <tr>
+                <td class="text-center">{{ detalle.producto.sku|default:detalle.producto.id }}</td>
+                <td class="text-left">{{ detalle.producto.nombre|upper }}</td>
+                <td class="text-center">{{ detalle.cantidad|floatformat:2 }}</td>
+                <td class="text-center">{{ fecha_emision }}</td>
+                <td class="text-right">{{ detalle.precio_unitario_historico|floatformat:2 }}</td>
+                <td class="text-right">{{ detalle.subtotal|floatformat:2 }}</td>
+            </tr>
+            {% endfor %}
+            <!-- Fila para expandir los bordes de la tabla hasta abajo -->
+            <tr class="espaciador-tabla">
+                <td></td><td></td><td></td><td></td><td></td><td></td>
+            </tr>
+        </tbody>
+        <tfoot style="border-top: 1px solid #000;">
+            <tr>
+                <td colspan="6"></td>
+            </tr>
+        </tfoot>
+    </table>
+
+    <!-- 5. Bloque de Totales y Liquidación -->
+    <table class="tabla-totales">
+        <tr>
+            <!-- Lado izquierdo: Sello y Percepciones -->
+            <td style="width: 65%; border-right: 1px solid #000; position: relative; padding: 10px;">
+                <!-- Marca de agua de estado del pago (Ej: PAGADA) -->
+                <div class="sello-estado">{{ venta.get_estado_pago_display|upper }}</div>
+                
+                <!-- Área reservada para percepciones o envíos -->
+                <table style="width: 100%; font-size: 10px; margin-top: 55px;">
+                    <tr>
+                        <td>Costo de Envío</td>
+                        <td class="text-right">${{ venta.costo_envio|floatformat:2 }}</td>
+                    </tr>
+                    <!-- Puedes iterar tu JSON iva_total_discriminado aquí si aplica -->
+                </table>
+            </td>
+
+            <!-- Lado derecho: Liquidación de IVA y Totales -->
+            <td style="width: 35%; padding: 10px;">
+                <table style="width: 100%; font-size: 11px; line-height: 1.6;">
+                    <tr>
+                        <td><strong>Subtotal Net</strong></td>
+                        <td class="text-right">{{ venta.costo_total|floatformat:2 }}</td>
+                    </tr>
+                    <tr>
+                        <td><strong>A Cuenta</strong></td>
+                        <td class="text-right">0.00</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Saldo</strong></td>
+                        <td class="text-right">{{ venta.totales|floatformat:2 }}</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Neto Gravado</strong></td>
+                        <td class="text-right">{{ venta.costo_total|floatformat:2 }}</td>
+                    </tr>
+                    <tr>
+                        <!-- Placeholder, ajusta esto si calculas el IVA en la vista -->
+                        <td><strong>I.V.A.</strong></td>
+                        <td class="text-right">Consultar Detalle</td> 
+                    </tr>
+                    <tr>
+                        <td style="font-size: 14px; padding-top: 5px;"><strong>TOTAL</strong></td>
+                        <td class="text-right" style="font-size: 14px; padding-top: 5px;"><strong>{{ venta.totales|floatformat:2 }}</strong></td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+
+    <!-- 6. Términos y Condiciones Legales -->
+    <div class="legales">
+        El Plazo máximo para la entrega total de la mercadería será de 24 horas Lista Mayorista,
+        30 días Materiales de Construcción & 120 días Pisos, Revestimientos, Sanitarios & Griferías.
+        Los reclamos por rotura deberán efectuarse dentro de las 48 horas hábiles de entregada la mercadería.
+        Superado ese plazo, no se aceptan reclamos excepto que estén observados en el remito de entrega.
+        Las devoluciones de material se encuentran sujetas a previa autorización del área comercial.
+        No se aceptan devoluciones de bolsas, vigas, pisos & revestimientos.
+        El retiro en obra del material tendrá un costo adicional por acarreo, a excepción de Pallets y Envases de Bolsones
+    </div>
+
+    <!-- 7. CAE de la AFIP -->
+    <div class="afip-box">
+        {% if venta.cae %}
+            CAE.: {{ venta.cae }} &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Vto.: {{ venta.fecha_vencimiento_cae|date:"d/m/Y" }}
+        {% else %}
+            CAE.: Pendiente &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Vto.: Pendiente
+        {% endif %}
+    </div>
+
+</body>
+</html>

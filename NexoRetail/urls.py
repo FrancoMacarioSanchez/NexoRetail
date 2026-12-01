@@ -3,9 +3,11 @@ from django.urls import path, include
 from core.views import dashboard_view
 from productos.views import ingreso_stock_view, procesar_factura_ia, guardar_ingreso_stock, crear_producto_ajax
 from productos.views import inventario_view, producto_crear_view, producto_crear_editar_view, proveedores_view,categorias_view,proveedor_detalle_view, proveedor_eliminar_view, categoria_eliminar_view,subcategoria_eliminar_view
-from sales.views import clientes_view, cliente_crear_editar_view,  pos_presupuesto_view, presupuestos_view, api_detalle_cliente, api_buscar_productos, presupuesto_detalle_view, actualizar_precios_presupuesto, presupuesto_editar_view,presupuesto_convertir_view, ventas_view,venta_detalle_view, envio_crear_editar_view,cliente_detalle_view
+from sales.views import clientes_view, cliente_crear_editar_view, descargar_remito_pdf,  pos_presupuesto_view, presupuestos_view, api_detalle_cliente, api_buscar_productos, presupuesto_detalle_view, actualizar_precios_presupuesto, presupuesto_editar_view,presupuesto_convertir_view, ventas_view,venta_detalle_view, envio_crear_editar_view,cliente_detalle_view
 from sales.views import envios_pendientes_view,cambiar_estado_envio, vehiculos_view,choferes_view, informes_gerencia_view,descargar_factura_pdf,chatbot_procesar_view
 from django.contrib.auth.views import LoginView, LogoutView
+from construccion.urls import urlpatterns_publicas
+from informes.views import informes_view
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -46,7 +48,12 @@ urlpatterns = [
     path('choferes/', choferes_view, name='choferes_list'),
     
     
-    path('informes/', informes_gerencia_view, name='informes_gerencia'),
+    path('informes/', include('informes.urls')),
+    path('informes/gerencia/', informes_view, name='informes_gerencia'),
+
+    # Previsualizador de obra (cálculo de materiales)
+    path('obra/', include('construccion.urls')),
+    path('calculadora/', include(urlpatterns_publicas)),
     
     # Endpoints de la API del SaaS
     path('api/inventario/', include('productos.urls')),
@@ -76,7 +83,8 @@ urlpatterns = [
         name="logout"
     ),
     path(
-        "api/aidy/",
-        include("aidy.urls")
+        'ventas/<int:pk>/remito/pdf/',
+        descargar_remito_pdf,
+        name='descargar_remito_pdf'
     ),
 ]

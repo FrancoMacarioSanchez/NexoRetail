@@ -1,0 +1,911 @@
+<!--
+    Motor visual del Previsualizador de obra.
+    Lo usan la pantalla interna (con precios) y la calculadora pública (sin precios).
+    Expone window.NexoObra(config).
+-->
+<style>
+    .obra-input {
+        width: 100%; padding: .5rem .65rem; border-radius: .65rem; font-size: .85rem; outline: none;
+        background: rgb(248 250 252); border: 1px solid rgb(226 232 240); color: rgb(15 23 42);
+        transition: box-shadow .18s ease, border-color .18s ease, background-color .18s ease;
+    }
+    .dark .obra-input { background: rgb(15 23 42 / .6); border-color: rgb(51 65 85); color: #fff; }
+    .obra-input:focus { box-shadow: 0 0 0 3px rgb(99 102 241 / .25); border-color: rgb(99 102 241); background: #fff; }
+    .dark .obra-input:focus { background: rgb(15 23 42); }
+    .obra-input-sm { padding: .3rem .45rem; font-size: .78rem; border-radius: .5rem; }
+
+    .obra-card { animation: obraCardIn .45s cubic-bezier(.2,.8,.2,1) both; }
+    .obra-card.saliendo { animation: obraCardOut .28s ease-in forwards; }
+    @keyframes obraCardIn { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: none; } }
+    @keyframes obraCardOut { to { opacity: 0; transform: translateX(-24px) scale(.97); height: 0; margin: 0; padding: 0; } }
+
+    .obra-lienzo {
+        position: relative; border-radius: 1rem; overflow: hidden;
+        background:
+            radial-gradient(circle at 1px 1px, rgb(148 163 184 / .22) 1px, transparent 0) 0 0 / 18px 18px,
+            linear-gradient(180deg, #f8fafc, #eef2f7);
+    }
+    .dark .obra-lienzo {
+        background:
+            radial-gradient(circle at 1px 1px, rgb(148 163 184 / .12) 1px, transparent 0) 0 0 / 18px 18px,
+            linear-gradient(180deg, #0f172a, #111c33);
+    }
+    .obra-svg { display: block; width: 100%; height: clamp(220px, 52vw, 320px); touch-action: none; user-select: none; }
+    .obra-svg text { font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
+    .obra-svg .ab { cursor: grab; }
+    .obra-svg .ab:hover .ab-borde { stroke: #6366f1; stroke-width: 3; }
+    .obra-svg.arrastrando, .obra-svg.arrastrando .ab { cursor: grabbing; }
+    .obra-svg .ab-handle { cursor: nwse-resize; }
+    .obra-svg .ab-handle circle { transition: r .15s ease; }
+    .obra-svg .ab-handle:hover circle { r: 11; }
+
+    .obra-levantar { animation: obraLevantar 1.1s cubic-bezier(.3,.7,.2,1) both; }
+    @keyframes obraLevantar { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0 0 0 0); } }
+    .obra-barrer { animation: obraBarrer .9s cubic-bezier(.3,.7,.2,1) both; }
+    @keyframes obraBarrer { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+    .obra-verter { animation: obraVerter .9s cubic-bezier(.3,.7,.2,1) both; transform-box: fill-box; transform-origin: 50% 100%; }
+    @keyframes obraVerter { from { opacity: 0; transform: translateY(18px) scaleY(.6); } to { opacity: 1; transform: none; } }
+    .obra-pop { animation: obraPop .45s cubic-bezier(.3,1.6,.5,1) both; transform-box: fill-box; transform-origin: center; }
+    @keyframes obraPop { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: scale(1); } }
+
+    .obra-chip { animation: obraChip .35s ease both; }
+    @keyframes obraChip { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+    .obra-ab-fila { transition: background-color .2s ease, box-shadow .2s ease; }
+    .obra-ab-fila.activa { background: rgb(99 102 241 / .08); box-shadow: inset 3px 0 0 #6366f1; }
+
+    .obra-tool {
+        display: inline-flex; align-items: center; gap: .35rem; padding: .38rem .7rem; border-radius: .7rem;
+        font-size: .75rem; font-weight: 700; background: rgb(255 255 255 / .88); color: #334155;
+        border: 1px solid rgb(226 232 240); backdrop-filter: blur(6px);
+        box-shadow: 0 1px 2px rgb(15 23 42 / .06); transition: all .18s ease;
+    }
+    .obra-tool:hover { transform: translateY(-1px); border-color: #a5b4fc; color: #4f46e5; box-shadow: 0 6px 16px -6px rgb(79 70 229 / .35); }
+    .obra-tool:active { transform: scale(.96); }
+    .dark .obra-tool { background: rgb(30 41 59 / .85); color: #e2e8f0; border-color: rgb(51 65 85); }
+
+    details.obra-avanzado > summary { list-style: none; }
+    details.obra-avanzado > summary::-webkit-details-marker { display: none; }
+    details.obra-avanzado[open] .obra-flecha { transform: rotate(90deg); }
+    details.obra-avanzado[open] > div { animation: obraChip .25s ease both; }
+
+    @media (prefers-reduced-motion: reduce) {
+        .obra-card, .obra-levantar, .obra-barrer, .obra-verter, .obra-pop, .obra-chip { animation: none !important; }
+    }
+</style>
+
+<script>
+window.NexoObra = function (config) {
+    'use strict';
+
+    // =========================================================
+    // CONFIGURACIÓN
+    // =========================================================
+    const PRODUCTOS = config.productos || [];
+    const MEZCLAS = config.mezclas || [];
+    const PUBLICO = !!config.publico;
+    const $ = id => document.getElementById(id);
+    const R = config.raiz || {};
+    const contBasicos = $(R.basicos), contBotones = $(R.botones),
+          contElementos = $(R.elementos), contVacio = $(R.vacio);
+
+    const PROD = Object.fromEntries(PRODUCTOS.map(p => [p.id, p]));
+    const porRol = rol => PRODUCTOS.filter(p => p.rol_construccion === rol);
+    const porUso = uso => MEZCLAS.filter(m => m.uso === uso);
+
+    const fmt = (n, d = 2) => new Intl.NumberFormat('es-AR', { maximumFractionDigits: d }).format(Number(n) || 0);
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isFinite(n) ? n : 0; };
+    const uid = () => Math.random().toString(36).slice(2, 9);
+    const clamp = (v, a, b) => Math.min(Math.max(v, a), b);
+    const snap = (cm, paso = 5) => Math.round(cm / paso) * paso;
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // =========================================================
+    // TIPOS DE ELEMENTO
+    // =========================================================
+    const TIPOS = {
+        MURO: {
+            icono: '🧱', titulo: 'Muro de ladrillos', pared: true,
+            ayuda: 'Arrastrá puertas y ventanas sobre el muro; se descuentan solas.',
+            campos: [
+                { k: 'largo', label: 'Largo (m)', def: 4 },
+                { k: 'alto', label: 'Alto (m)', def: 2.6 },
+                { k: 'ladrillo_id', label: 'Ladrillo', tipo: 'producto', rol: 'LADRILLO', ancho: 2 },
+                { k: 'aparejo', label: 'Colocación', tipo: 'select', def: 'soga', ancho: 2,
+                  opciones: [['soga', 'De soga (muro simple)'], ['tizon', 'De tizón (muro doble)']] },
+                { k: 'junta_cm', label: 'Junta (cm)', def: 1.5, avanzado: true },
+                { k: 'mezcla_id', label: 'Mezcla de asiento', tipo: 'mezcla', uso: 'MAMPOSTERIA', avanzado: true, ancho: 2 },
+                { k: 'desperdicio', label: 'Desperdicio %', def: 5, avanzado: true },
+            ],
+        },
+        REVOQUE: {
+            icono: '🪣', titulo: 'Revoque', pared: true,
+            campos: [
+                { k: 'largo', label: 'Largo (m)', def: 4 },
+                { k: 'alto', label: 'Alto (m)', def: 2.6 },
+                { k: 'caras', label: 'Caras', tipo: 'select', def: '2', opciones: [['1', '1 cara'], ['2', '2 caras']] },
+                { k: 'fino', label: 'Lleva fino', tipo: 'check', def: true },
+                { k: 'grueso_cm', label: 'Grueso (cm)', def: 2, avanzado: true },
+                { k: 'fino_cm', label: 'Fino (cm)', def: 0.5, avanzado: true },
+                { k: 'mezcla_id', label: 'Mezcla grueso', tipo: 'mezcla', uso: 'REVOQUE_GRUESO', avanzado: true, ancho: 2 },
+                { k: 'mezcla_fino_id', label: 'Mezcla fino', tipo: 'mezcla', uso: 'REVOQUE_FINO', avanzado: true, ancho: 2 },
+                { k: 'desperdicio', label: 'Desperdicio %', def: 10, avanzado: true },
+            ],
+        },
+        CONTRAPISO: {
+            icono: '🪨', titulo: 'Contrapiso',
+            campos: [
+                { k: 'largo', label: 'Largo (m)', def: 4 },
+                { k: 'ancho', label: 'Ancho (m)', def: 3 },
+                { k: 'espesor_cm', label: 'Espesor (cm)', def: 10 },
+                { k: 'mezcla_id', label: 'Mezcla', tipo: 'mezcla', uso: 'CONTRAPISO', avanzado: true, ancho: 2 },
+                { k: 'desperdicio', label: 'Desperdicio %', def: 5, avanzado: true },
+            ],
+        },
+        HORMIGON: {
+            icono: '🏗️', titulo: 'Losa / platea de hormigón',
+            campos: [
+                { k: 'largo', label: 'Largo (m)', def: 4 },
+                { k: 'ancho', label: 'Ancho (m)', def: 3 },
+                { k: 'espesor_cm', label: 'Espesor (cm)', def: 12 },
+                { k: 'hierro_kg_m3', label: 'Hierro (kg/m³)', def: 0, help: 'Losa ≈ 80–100 · 0 = sin hierro' },
+                { k: 'hierro_id', label: 'Barra de hierro', tipo: 'producto', rol: 'HIERRO', ancho: 2 },
+                { k: 'mezcla_id', label: 'Hormigón', tipo: 'mezcla', uso: 'HORMIGON', avanzado: true, ancho: 2 },
+                { k: 'desperdicio', label: 'Desperdicio %', def: 5, avanzado: true },
+            ],
+        },
+        PISO: {
+            icono: '🔲', titulo: 'Piso cerámico',
+            campos: [
+                { k: 'largo', label: 'Largo (m)', def: 4 },
+                { k: 'ancho', label: 'Ancho (m)', def: 3 },
+                { k: 'ceramico_id', label: 'Cerámico', tipo: 'producto', rol: 'CERAMICO', ancho: 2 },
+                { k: 'adhesivo_id', label: 'Pegamento', tipo: 'producto', rol: 'ADHESIVO', opcional: true, ancho: 2 },
+                { k: 'pastina_id', label: 'Pastina', tipo: 'producto', rol: 'PASTINA', opcional: true, ancho: 2 },
+                { k: 'colocacion', label: 'Colocación', tipo: 'select', def: 'recta',
+                  opciones: [['recta', 'Recta'], ['trabada', 'Trabada']] },
+                { k: 'desperdicio', label: 'Desperdicio %', def: 10, avanzado: true },
+            ],
+        },
+        PINTURA: {
+            icono: '🖌️', titulo: 'Pintura', pared: true,
+            campos: [
+                { k: 'largo', label: 'Largo (m)', def: 4 },
+                { k: 'alto', label: 'Alto (m)', def: 2.6 },
+                { k: 'manos', label: 'Manos', def: 2 },
+                { k: 'color', label: 'Color (vista)', tipo: 'color', def: '#a5b4fc' },
+                { k: 'pintura_id', label: 'Pintura', tipo: 'producto', rol: 'PINTURA', ancho: 2 },
+                { k: 'desperdicio', label: 'Desperdicio %', def: 5, avanzado: true },
+            ],
+        },
+    };
+
+    const ABERTURAS = {
+        PUERTA:  { icono: '🚪', nombre: 'Puerta',  ancho: 0.8, alto: 2.05, y: 0 },
+        VENTANA: { icono: '🪟', nombre: 'Ventana', ancho: 1.2, alto: 1.1, y: 0.9 },
+        PORTON:  { icono: '🚗', nombre: 'Portón',  ancho: 2.4, alto: 2.2, y: 0 },
+        VANO:    { icono: '⬜', nombre: 'Vano',    ancho: 1.0, alto: 1.0, y: 0.9 },
+    };
+
+    // =========================================================
+    // ESTADO
+    // =========================================================
+    let estado = cargar() || { basicos: {}, elementos: [] };
+    let ultimo = null;
+    const vista = {};           // dimensiones mostradas (para animar)
+    const yaAnimado = new Set();
+    const seleccion = {};       // elementoId -> aberturaId seleccionada
+
+    function cargar() {
+        if (!config.claveBorrador) return null;
+        try {
+            const d = JSON.parse(localStorage.getItem(config.claveBorrador) || 'null');
+            if (d && Array.isArray(d.elementos)) { d.elementos.forEach(migrar); return d; }
+        } catch (e) { }
+        return null;
+    }
+    function guardar() {
+        if (!config.claveBorrador) return;
+        try { localStorage.setItem(config.claveBorrador, JSON.stringify(estado)); } catch (e) { }
+    }
+    function migrar(el) {
+        if (!el.id) el.id = uid();
+        if (TIPOS[el.tipo] && TIPOS[el.tipo].pared && !Array.isArray(el.aberturas)) {
+            const area = num(el.aberturas);
+            el.aberturas = [];
+            if (area > 0) {
+                const largo = num(el.largo) || 4, alto = num(el.alto) || 2.6;
+                const ancho = Math.min(largo * 0.9, Math.max(0.5, area / 1.5));
+                const h = Math.min(alto, area / ancho);
+                el.aberturas.push({ id: uid(), tipo: 'VANO', ancho: +ancho.toFixed(2), alto: +h.toFixed(2),
+                                    x: +((largo - ancho) / 2).toFixed(2), y: 0 });
+            }
+        }
+    }
+
+    function nuevo(tipo, conPuerta) {
+        const def = TIPOS[tipo];
+        const el = { id: uid(), tipo, nombre: def.titulo };
+        def.campos.forEach(c => {
+            if (c.tipo === 'producto') {
+                const l = porRol(c.rol);
+                el[c.k] = (!c.opcional && l.length) ? l[0].id : '';
+            } else if (c.tipo === 'mezcla') {
+                const l = porUso(c.uso);
+                el[c.k] = l.length ? l[0].id : '';
+            } else el[c.k] = c.def;
+        });
+        if (def.pared) {
+            el.aberturas = [];
+            if (conPuerta) {
+                el.aberturas.push({ id: uid(), tipo: 'PUERTA', ancho: 0.8, alto: 2.05, x: 0.6, y: 0 });
+                el.aberturas.push({ id: uid(), tipo: 'VENTANA', ancho: 1.2, alto: 1.1, x: 2.2, y: 0.9 });
+            }
+        }
+        return el;
+    }
+
+    // =========================================================
+    // CONTROLES
+    // =========================================================
+    function opcionesProducto(rol, valor, opcional) {
+        const l = porRol(rol);
+        let h = `<option value="">${opcional ? '— No incluir —' : (l.length ? '— Elegir —' : 'Sin productos cargados')}</option>`;
+        l.forEach(p => h += `<option value="${p.id}" ${String(p.id) === String(valor) ? 'selected' : ''}>${esc(p.nombre)}</option>`);
+        return h;
+    }
+    function opcionesMezcla(uso, valor) {
+        const l = porUso(uso);
+        if (!l.length) return '<option value="">Sin mezclas cargadas</option>';
+        return l.map(m => `<option value="${m.id}" ${String(m.id) === String(valor) ? 'selected' : ''}>${esc(m.nombre)}</option>`).join('');
+    }
+    function control(el, c) {
+        const v = el[c.k], a = `data-el="${el.id}" data-k="${c.k}"`;
+        let input;
+        if (c.tipo === 'producto') input = `<select ${a} class="obra-input">${opcionesProducto(c.rol, v, c.opcional)}</select>`;
+        else if (c.tipo === 'mezcla') input = `<select ${a} class="obra-input">${opcionesMezcla(c.uso, v)}</select>`;
+        else if (c.tipo === 'select') input = `<select ${a} class="obra-input">${c.opciones.map(([val, t]) =>
+            `<option value="${val}" ${String(val) === String(v) ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+        else if (c.tipo === 'check') return `<label class="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300 self-end pb-2.5">
+                <input type="checkbox" ${a} ${v ? 'checked' : ''} class="w-4 h-4 accent-indigo-600"> ${c.label}</label>`;
+        else if (c.tipo === 'color') input = `<input type="color" value="${esc(v || '#a5b4fc')}" ${a} class="obra-input h-[38px] p-1 cursor-pointer">`;
+        else input = `<input type="number" step="any" min="0" inputmode="decimal" value="${esc(v)}" ${a} class="obra-input">`;
+        return `<label class="flex flex-col gap-1 ${c.ancho === 2 ? 'col-span-2' : ''}">
+                    <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">${c.label}</span>${input}
+                    ${c.help ? `<span class="text-[10px] text-slate-400">${c.help}</span>` : ''}</label>`;
+    }
+
+    // =========================================================
+    // TARJETAS
+    // =========================================================
+    function tarjeta(el, i) {
+        const def = TIPOS[el.tipo];
+        if (!def) return '';
+        const basicos = def.campos.filter(c => !c.avanzado), avanzados = def.campos.filter(c => c.avanzado);
+        const herramientas = def.pared ? Object.entries(ABERTURAS).map(([t, a]) =>
+            `<button type="button" class="obra-tool" data-ab-agregar="${t}" data-el-id="${el.id}">${a.icono} ${a.nombre}</button>`).join('') : '';
+        return `
+        <article class="obra-card bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/70 dark:border-slate-800 shadow-sm hover:shadow-md transition-shadow" id="card-${el.id}">
+            <header class="flex items-center gap-3 px-5 py-3.5 border-b border-slate-100 dark:border-slate-800">
+                <span class="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-500/10 flex items-center justify-center text-lg">${def.icono}</span>
+                <span class="text-[11px] font-bold text-slate-400">#${i + 1}</span>
+                <input type="text" value="${esc(el.nombre)}" data-el="${el.id}" data-k="nombre"
+                       class="flex-1 min-w-0 bg-transparent font-bold text-slate-800 dark:text-white outline-none border-b-2 border-transparent focus:border-indigo-500 transition-colors">
+                <div class="flex gap-1 no-print">
+                    <button type="button" data-duplicar="${el.id}" title="Duplicar" class="w-8 h-8 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-800 transition">⧉</button>
+                    <button type="button" data-borrar="${el.id}" title="Quitar" class="w-8 h-8 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition">✕</button>
+                </div>
+            </header>
+            <div class="p-4 sm:p-5 space-y-4">
+                ${herramientas ? `<div class="flex flex-wrap items-center gap-1.5 no-print">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">Aberturas</span>${herramientas}
+                    <span class="ml-auto text-[10px] text-slate-400 hidden md:block">Arrastrá para mover · círculo para cambiar tamaño · flechas para ajustar</span></div>` : ''}
+                <div class="obra-lienzo border border-slate-100 dark:border-slate-800">
+                    <div id="svg-${el.id}"></div>
+                </div>
+                ${def.pared ? `<div id="ab-lista-${el.id}"></div>` : ''}
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-3">${basicos.map(c => control(el, c)).join('')}</div>
+                ${avanzados.length ? `
+                <details class="obra-avanzado no-print">
+                    <summary class="cursor-pointer select-none text-xs font-semibold text-slate-500 hover:text-indigo-600 inline-flex items-center gap-1.5">
+                        <span class="obra-flecha inline-block transition-transform">▸</span> Ajustes (mezcla, junta, desperdicio)
+                    </summary>
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mt-3">${avanzados.map(c => control(el, c)).join('')}</div>
+                </details>` : ''}
+            </div>
+            <footer id="res-${el.id}" class="px-5 pb-4 text-xs"></footer>
+        </article>`;
+    }
+
+    function listaAberturas(el) {
+        const cont = $('ab-lista-' + el.id);
+        if (!cont) return;
+        const ab = el.aberturas || [];
+        if (!ab.length) {
+            cont.innerHTML = `<p class="text-xs text-slate-400">Sin aberturas. Usá los botones de arriba para agregar puertas o ventanas.</p>`;
+            return;
+        }
+        const campo = (a, k, label) => `<label class="flex flex-col gap-0.5"><span class="text-[10px] text-slate-400">${label}</span>
+            <input type="number" step="0.05" min="0" value="${esc(a[k])}" data-ab-el="${el.id}" data-ab-id="${a.id}" data-ab-k="${k}" class="obra-input obra-input-sm" style="width:5.5rem"></label>`;
+        cont.innerHTML = `<div class="rounded-xl border border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
+            ${ab.map(a => {
+                const t = ABERTURAS[a.tipo] || ABERTURAS.VANO;
+                return `<div class="obra-ab-fila flex flex-wrap items-end gap-2.5 px-3 py-2 ${seleccion[el.id] === a.id ? 'activa' : ''}" data-ab-fila="${a.id}" data-ab-el="${el.id}">
+                    <label class="flex flex-col gap-0.5"><span class="text-[10px] text-slate-400">Tipo</span>
+                        <select data-ab-el="${el.id}" data-ab-id="${a.id}" data-ab-k="tipo" class="obra-input obra-input-sm" style="width:8.2rem">
+                        ${Object.entries(ABERTURAS).map(([k, v]) => `<option value="${k}" ${k === a.tipo ? 'selected' : ''}>${v.icono} ${v.nombre}</option>`).join('')}
+                        </select></label>
+                    ${campo(a, 'ancho', 'Ancho (m)')}${campo(a, 'alto', 'Alto (m)')}${campo(a, 'x', 'Desde izq. (m)')}${campo(a, 'y', 'Desde piso (m)')}
+                    <span class="text-[11px] text-slate-500 pb-1.5">${fmt(num(a.ancho) * num(a.alto))} m²</span>
+                    <button type="button" data-ab-borrar="${a.id}" data-ab-el="${el.id}" class="ml-auto mb-0.5 w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 no-print" title="Quitar abertura">✕</button>
+                </div>`;
+            }).join('')}</div>`;
+    }
+
+    function renderBasicos() {
+        if (!contBasicos) return;
+        const roles = [['CEMENTO', 'Cemento'], ['CAL', 'Cal'], ['ARENA', 'Arena'], ['PIEDRA', 'Piedra / cascote']];
+        roles.forEach(([rol]) => {
+            if (!(rol in estado.basicos)) { const l = porRol(rol); estado.basicos[rol] = l.length ? l[0].id : ''; }
+        });
+        contBasicos.innerHTML = roles.map(([rol, label]) => `<label class="flex flex-col gap-1">
+            <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">${label}</span>
+            <select data-basico="${rol}" class="obra-input">${opcionesProducto(rol, estado.basicos[rol], false)}</select></label>`).join('');
+    }
+
+    function renderBotones() {
+        if (!contBotones) return;
+        contBotones.innerHTML = Object.entries(TIPOS).map(([t, d]) => `
+            <button type="button" data-agregar="${t}" class="group px-3.5 py-2.5 rounded-xl text-sm font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800
+                    text-slate-700 dark:text-slate-200 hover:border-indigo-300 hover:text-indigo-600 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-indigo-500/10 transition-all active:scale-95">
+                <span class="inline-block transition-transform group-hover:scale-125">${d.icono}</span> ${d.titulo}</button>`).join('');
+    }
+
+    function renderElementos() {
+        contElementos.innerHTML = estado.elementos.map(tarjeta).join('');
+        if (contVacio) contVacio.classList.toggle('hidden', estado.elementos.length > 0);
+        estado.elementos.forEach(el => { dibujar(el); listaAberturas(el); });
+        if (ultimo) resultadosElementos(ultimo);
+    }
+
+    // =========================================================
+    // DIBUJO
+    // =========================================================
+    const C = {
+        texto: '#64748b', cota: '#94a3b8', junta: '#d9d2c7', acento: '#6366f1',
+        ladrillo: ['#b4532a', '#c2602f', '#a94b26', '#cc6a38'],
+        revoque: '#ece3d3', fino: '#f6f1e7',
+        hormigon: ['#d5dbe3', '#a8b2bf', '#7d8897'],
+        contrapiso: ['#d9c9a6', '#bba67f', '#937f5b'],
+    };
+
+    function lado(el, k) { return (vista[el.id] && vista[el.id][k] !== undefined) ? vista[el.id][k] : num(el[k]); }
+
+    function defsComunes(id) {
+        return `
+            <filter id="sombra-${id}" x="-10%" y="-10%" width="130%" height="130%">
+                <feDropShadow dx="0" dy="6" stdDeviation="7" flood-color="#0f172a" flood-opacity=".18"/>
+            </filter>
+            <filter id="grano-${id}">
+                <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="3"/>
+                <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .09 0"/>
+                <feComposite in2="SourceGraphic" operator="in"/>
+            </filter>
+            <pattern id="tierra-${id}" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                <line x1="0" y1="0" x2="0" y2="14" stroke="#a8a29e" stroke-width="3"/>
+            </pattern>
+            <linearGradient id="vidrio-${id}" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#e0f2fe"/><stop offset=".55" stop-color="#93c5fd"/><stop offset="1" stop-color="#60a5fa"/>
+            </linearGradient>
+            <linearGradient id="madera-${id}" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0" stop-color="#92400e"/><stop offset=".5" stop-color="#b45309"/><stop offset="1" stop-color="#92400e"/>
+            </linearGradient>
+            <linearGradient id="interior-${id}" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#334155"/><stop offset="1" stop-color="#1e293b"/>
+            </linearGradient>`;
+    }
+
+    function patronLadrillo(el, id) {
+        const lad = PROD[el.ladrillo_id];
+        if (!lad || !(num(lad.largo_cm) > 0 && num(lad.alto_cm) > 0)) return null;
+        const j = Math.max(num(el.junta_cm), 0.8);
+        const cara = el.aparejo === 'tizon' ? (num(lad.ancho_cm) || num(lad.largo_cm) / 2) : num(lad.largo_cm);
+        const bw = cara + j, bh = num(lad.alto_cm) + j, b = C.ladrillo;
+        const L = (x, y, c) => `<rect x="${x + j / 2}" y="${y + j / 2}" width="${bw - j}" height="${bh - j}" rx="${Math.min(1.2, bh / 8)}" fill="${c}"/>
+            <rect x="${x + j / 2}" y="${y + j / 2}" width="${bw - j}" height="${Math.max((bh - j) * 0.18, 0.6)}" fill="#fff" opacity=".10"/>`;
+        return {
+            def: `<pattern id="lad-${id}" width="${bw * 2}" height="${bh * 2}" patternUnits="userSpaceOnUse" y="0">
+                    <rect width="${bw * 2}" height="${bh * 2}" fill="${C.junta}"/>
+                    ${L(0, 0, b[0])}${L(bw, 0, b[1])}
+                    ${L(-bw / 2, bh, b[2])}${L(bw / 2, bh, b[3])}${L(bw * 1.5, bh, b[0])}
+                  </pattern>`,
+            fill: `url(#lad-${id})`,
+        };
+    }
+
+    function cotaH(x1, x2, y, fs, texto, color = C.cota) {
+        const t = fs * 0.35;
+        return `<g stroke="${color}" stroke-width="${fs * 0.07}">
+                <line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}"/>
+                <line x1="${x1}" y1="${y - t}" x2="${x1}" y2="${y + t}"/><line x1="${x2}" y1="${y - t}" x2="${x2}" y2="${y + t}"/></g>
+            <text x="${(x1 + x2) / 2}" y="${y - fs * 0.45}" font-size="${fs}" font-weight="600" fill="${C.texto}" text-anchor="middle">${texto}</text>`;
+    }
+    function cotaV(y1, y2, x, fs, texto) {
+        const t = fs * 0.35, ym = (y1 + y2) / 2;
+        return `<g stroke="${C.cota}" stroke-width="${fs * 0.07}">
+                <line x1="${x}" y1="${y1}" x2="${x}" y2="${y2}"/>
+                <line x1="${x - t}" y1="${y1}" x2="${x + t}" y2="${y1}"/><line x1="${x - t}" y1="${y2}" x2="${x + t}" y2="${y2}"/></g>
+            <text x="${x - fs * 0.55}" y="${ym}" font-size="${fs}" font-weight="600" fill="${C.texto}" text-anchor="middle" transform="rotate(-90 ${x - fs * 0.55} ${ym})">${texto}</text>`;
+    }
+
+    function persona(x, piso, escala) {
+        // Silueta de 1,70 m como referencia de escala
+        const h = 170, c = '#94a3b8';
+        return `<g transform="translate(${x} ${piso - h})" fill="${c}" opacity=".55">
+            <circle cx="20" cy="13" r="11"/>
+            <path d="M6 30 Q20 24 34 30 L37 92 L30 92 L28 58 L26 160 L28 170 L19 170 L20 104 L18 104 L18 170 L9 170 L12 160 L10 58 L8 92 L2 92 Z"/>
+            <text x="20" y="${-escala * 0.5}" font-size="${escala * 0.7}" fill="${C.texto}" text-anchor="middle" opacity=".9">1,70 m</text></g>`;
+    }
+
+    function dibujoAbertura(el, a, W, H, fs, id) {
+        const w = num(a.ancho) * 100, h = num(a.alto) * 100;
+        const x = num(a.x) * 100, y = H - (num(a.y) + num(a.alto)) * 100;
+        const sel = seleccion[el.id] === a.id;
+        const marco = Math.max(4, Math.min(w, h) * 0.06);
+        let cuerpo = '';
+        if (a.tipo === 'PUERTA') {
+            cuerpo = `<rect width="${w}" height="${h}" fill="url(#interior-${id})"/>
+                <rect x="${marco}" y="${marco}" width="${w - marco * 2}" height="${h - marco}" fill="url(#madera-${id})"/>
+                <rect x="${w * 0.2}" y="${h * 0.1}" width="${w * 0.6}" height="${h * 0.32}" rx="2" fill="none" stroke="#78350f" stroke-width="${fs * 0.08}" opacity=".7"/>
+                <rect x="${w * 0.2}" y="${h * 0.52}" width="${w * 0.6}" height="${h * 0.38}" rx="2" fill="none" stroke="#78350f" stroke-width="${fs * 0.08}" opacity=".7"/>
+                <circle cx="${w - marco - w * 0.1}" cy="${h * 0.52}" r="${Math.max(2.5, w * 0.03)}" fill="#fde68a"/>
+                <path d="M ${marco} ${h} A ${w - marco * 2} ${w - marco * 2} 0 0 1 ${w - marco} ${h - (w - marco * 2)}" fill="none" stroke="#475569" stroke-dasharray="${fs * 0.3} ${fs * 0.25}" stroke-width="${fs * 0.06}" opacity=".45"/>`;
+        } else if (a.tipo === 'VENTANA') {
+            const r = Math.max(3, Math.min(w, h) * 0.05);
+            cuerpo = `<rect width="${w}" height="${h}" fill="#e2e8f0"/>
+                <rect x="${marco}" y="${marco}" width="${w - marco * 2}" height="${h - marco * 2}" fill="url(#vidrio-${id})"/>
+                <path d="M ${marco + w * 0.1} ${h - marco} L ${marco + w * 0.45} ${marco} L ${marco + w * 0.58} ${marco} L ${marco + w * 0.23} ${h - marco} Z" fill="#fff" opacity=".35"/>
+                <rect x="${w / 2 - r / 2}" y="${marco}" width="${r}" height="${h - marco * 2}" fill="#cbd5e1"/>
+                <rect x="${-6}" y="${h}" width="${w + 12}" height="${Math.max(4, fs * 0.35)}" rx="1.5" fill="#cbd5e1"/>`;
+        } else if (a.tipo === 'PORTON') {
+            let tablas = '';
+            const n = Math.max(4, Math.round(h / 18));
+            for (let k = 1; k < n; k++) tablas += `<line x1="${marco}" y1="${(h / n) * k}" x2="${w - marco}" y2="${(h / n) * k}"/>`;
+            cuerpo = `<rect width="${w}" height="${h}" fill="#475569"/>
+                <rect x="${marco}" y="${marco}" width="${w - marco * 2}" height="${h - marco}" fill="#94a3b8"/>
+                <g stroke="#64748b" stroke-width="${fs * 0.09}">${tablas}</g>`;
+        } else {
+            cuerpo = `<rect width="${w}" height="${h}" fill="url(#interior-${id})" opacity=".85"/>`;
+        }
+        const dintel = (el.tipo === 'MURO') ? `<rect x="-12" y="-15" width="${w + 24}" height="15" fill="#9ca3af" stroke="#6b7280" stroke-width="${fs * 0.05}"/>` : '';
+        const etiqueta = `<text x="${w / 2}" y="${el.tipo === 'MURO' ? -15 - fs * 0.35 : -fs * 0.5}" font-size="${fs * 0.78}" font-weight="700" fill="${sel ? C.acento : '#334155'}" stroke="#fff" stroke-width="${fs * 0.22}" paint-order="stroke" stroke-linejoin="round" text-anchor="middle">${fmt(num(a.ancho))} × ${fmt(num(a.alto))}</text>`;
+        const borde = `<rect class="ab-borde" width="${w}" height="${h}" fill="none" stroke="${sel ? C.acento : 'transparent'}" stroke-width="${sel ? 3 : 0}" stroke-dasharray="${sel ? '8 5' : ''}"/>`;
+        const handle = sel ? `<g class="ab-handle" data-handle="1" transform="translate(${w} 0)"><circle r="8" fill="#fff" stroke="${C.acento}" stroke-width="3"/></g>` : '';
+        const cotas = sel ? cotaH(-x, 0, -y - fs * 1.1, fs * 0.8, fmt(num(a.x)) + ' m', C.acento) +
+                            (num(a.y) > 0 ? cotaV(h, h + num(a.y) * 100, w + fs * 1.1, fs * 0.8, fmt(num(a.y)) + ' m') : '') : '';
+        // El translate va en el <g> exterior: la animación CSS usa transform y pisaría el atributo
+        return `<g class="ab" data-ab="${a.id}" transform="translate(${x} ${y})"><g class="${yaAnimado.has(a.id) ? '' : 'obra-pop'}">${dintel}${cuerpo}${borde}${etiqueta}${cotas}${handle}</g></g>`;
+    }
+
+    function capaAberturas(el, W, H, fs, id) {
+        return (el.aberturas || []).map(a => dibujoAbertura(el, a, W, H, fs, id)).join('');
+    }
+
+    function svgPared(el) {
+        const W = lado(el, 'largo') * 100, H = lado(el, 'alto') * 100, id = el.id;
+        if (W <= 0 || H <= 0) return vacioSVG('Cargá largo y alto');
+        const fs = clamp(Math.max(W, H) * 0.04, 9, 34);
+        const pad = fs * 3.2, extra = 80;
+        let fondo = '', defs = defsComunes(id), aviso = '';
+        if (el.tipo === 'MURO') {
+            const p = patronLadrillo(el, id);
+            if (p) { defs += p.def; fondo = `<rect width="${W}" height="${H}" fill="${p.fill}"/>`; }
+            else { fondo = `<rect width="${W}" height="${H}" fill="${C.revoque}"/>`;
+                   aviso = `<text x="${W / 2}" y="${fs * 2}" font-size="${fs}" fill="${C.texto}" text-anchor="middle">Elegí un ladrillo con medidas</text>`; }
+        } else if (el.tipo === 'REVOQUE') {
+            const p = patronLadrillo({ ...el, ladrillo_id: (porRol('LADRILLO')[0] || {}).id, junta_cm: 1.5 }, id);
+            if (p) defs += p.def;
+            const corte = `M ${W * 0.62} ${H} L ${W} ${H * 0.35} L ${W} ${H} Z`;
+            fondo = `${p ? `<rect width="${W}" height="${H}" fill="${p.fill}"/>` : ''}
+                <clipPath id="rev-${id}"><path d="M0 0 H ${W} V ${H * 0.35} L ${W * 0.62} ${H} H 0 Z"/></clipPath>
+                <g clip-path="url(#rev-${id})">
+                    <rect width="${W}" height="${H}" fill="${C.revoque}"/>
+                    <rect width="${W}" height="${H}" fill="${C.revoque}" filter="url(#grano-${id})"/>
+                    ${el.fino ? `<rect width="${W}" height="${H}" fill="${C.fino}" opacity=".55"/>` : ''}
+                </g>
+                <path d="${corte}" fill="none"/>
+                <line x1="${W * 0.62}" y1="${H}" x2="${W}" y2="${H * 0.35}" stroke="#a8a29e" stroke-width="${fs * 0.12}"/>`;
+        } else {
+            const col = el.color || '#a5b4fc';
+            fondo = `<rect width="${W}" height="${H}" fill="${C.revoque}"/>
+                <rect width="${W}" height="${H}" fill="${esc(col)}" opacity=".88"/>
+                <rect width="${W}" height="${H}" fill="${esc(col)}" filter="url(#grano-${id})"/>
+                <linearGradient id="brillo-${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></linearGradient>
+                <rect width="${W}" height="${H}" fill="url(#brillo-${id})"/>`;
+        }
+        const piso = `<rect x="${-pad}" y="${H}" width="${W + pad * 2 + extra}" height="${fs * 1.4}" fill="url(#tierra-${id})" opacity=".55"/>
+            <line x1="${-pad}" y1="${H}" x2="${W + pad + extra}" y2="${H}" stroke="#78716c" stroke-width="${fs * 0.12}"/>`;
+        const animar = !yaAnimado.has(id) && !reduceMotion;
+        const vb = `${-pad} ${-pad * 1.3} ${W + pad * 2 + extra} ${H + pad * 2.4}`;
+        return `<svg class="obra-svg" data-svg="${id}" viewBox="${vb}" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+            <defs>${defs}</defs>
+            ${piso}
+            <g filter="url(#sombra-${id})" class="${animar ? 'obra-levantar' : ''}">
+                ${fondo}
+                <rect width="${W}" height="${H}" fill="none" stroke="#57534e" stroke-opacity=".35" stroke-width="${fs * 0.08}"/>
+                ${el.tipo === 'MURO' ? `<rect x="-2" y="-${fs * 0.35}" width="${W + 4}" height="${fs * 0.35}" fill="#a8a29e"/>` : ''}
+            </g>
+            <g data-capa-ab="${id}">${capaAberturas(el, W, H, fs, id)}</g>
+            ${aviso}
+            ${persona(W + 30, H, fs)}
+            ${cotaH(0, W, H + fs * 2.6, fs, fmt(lado(el, 'largo')) + ' m')}
+            ${cotaV(0, H, -fs * 1.5, fs, fmt(lado(el, 'alto')) + ' m')}
+            ${el.tipo === 'REVOQUE' ? `<text x="${fs * 0.6}" y="${fs * 1.4}" font-size="${fs * 0.85}" font-weight="600" fill="${C.texto}">${el.caras === '1' ? '1 cara' : '2 caras'}${el.fino ? ' · grueso + fino' : ' · grueso'}</text>` : ''}
+            ${el.tipo === 'PINTURA' ? `<text x="${fs * 0.6}" y="${fs * 1.4}" font-size="${fs * 0.85}" font-weight="600" fill="#1e293b" opacity=".7">${fmt(num(el.manos), 0)} manos</text>` : ''}
+        </svg>`;
+    }
+
+    function svgLosa(el) {
+        const L = lado(el, 'largo') * 100, A = lado(el, 'ancho') * 100, Er = lado(el, 'espesor_cm'), id = el.id;
+        if (L <= 0 || A <= 0) return vacioSVG('Cargá largo y ancho');
+        const col = el.tipo === 'HORMIGON' ? C.hormigon : C.contrapiso;
+        const E = Math.max(Er, Math.max(L, A) * 0.06);
+        const c = Math.cos(Math.PI / 6), s = Math.sin(Math.PI / 6);
+        const P = (x, y, z) => [(x - y) * c, (x + y) * s - z];
+        const pts = arr => arr.map(p => p.join(',')).join(' ');
+        const top = [P(0, 0, E), P(L, 0, E), P(L, A, E), P(0, A, E)];
+        const der = [P(L, 0, E), P(L, A, E), P(L, A, 0), P(L, 0, 0)];
+        const fre = [P(0, A, E), P(L, A, E), P(L, A, 0), P(0, A, 0)];
+        const sombra = [P(0, A, 0), P(L, A, 0), P(L, 0, 0)].map(p => [p[0] + 18, p[1] + 10]);
+        const todos = [...top, ...der, ...fre];
+        const xs = todos.map(p => p[0]), ys = todos.map(p => p[1]);
+        const minX = Math.min(...xs), minY = Math.min(...ys), w = Math.max(...xs) - minX, h = Math.max(...ys) - minY;
+        const fs = clamp(Math.max(w, h) * 0.04, 9, 34), pad = fs * 2.8;
+        let malla = '';
+        if (el.tipo === 'HORMIGON' && num(el.hierro_kg_m3) > 0) {
+            const paso = Math.max(L, A) / 14;
+            const linea = (a, b) => `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}"/>`;
+            for (let x = paso / 2; x < L; x += paso) malla += linea(P(x, 0, E + 1.5), P(x, A, E + 1.5));
+            for (let y = paso / 2; y < A; y += paso) malla += linea(P(0, y, E + 1.5), P(L, y, E + 1.5));
+            malla = `<g stroke="#334155" stroke-width="${fs * 0.1}" stroke-linecap="round" opacity=".55">${malla}</g>`;
+        }
+        const grava = el.tipo === 'CONTRAPISO'
+            ? `<pattern id="grava-${id}" width="14" height="10" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="2" fill="#7c6a4b" opacity=".45"/><circle cx="10" cy="7" r="1.6" fill="#5b4b33" opacity=".4"/></pattern>` : '';
+        const mL = P(L / 2, A, 0), mA = P(L, A / 2, 0), mE = P(L, A, E / 2);
+        const animar = !yaAnimado.has(id) && !reduceMotion;
+        return `<svg class="obra-svg" viewBox="${minX - pad} ${minY - pad} ${w + pad * 2 + 18} ${h + pad * 2 + 10}" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+            <defs>${defsComunes(id)}
+                <linearGradient id="top-${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+                ${grava}</defs>
+            <polygon points="${pts(sombra)}" fill="#0f172a" opacity=".10"/>
+            <g class="${animar ? 'obra-verter' : ''}" stroke="#475569" stroke-opacity=".35" stroke-width="${fs * 0.06}" stroke-linejoin="round">
+                <polygon points="${pts(fre)}" fill="${col[1]}"/>
+                <polygon points="${pts(der)}" fill="${col[2]}"/>
+                ${grava ? `<polygon points="${pts(fre)}" fill="url(#grava-${id})"/><polygon points="${pts(der)}" fill="url(#grava-${id})"/>` : ''}
+                <polygon points="${pts(top)}" fill="${col[0]}"/>
+                <polygon points="${pts(top)}" fill="${col[0]}" filter="url(#grano-${id})"/>
+                <polygon points="${pts(top)}" fill="url(#top-${id})"/>
+                ${malla}
+            </g>
+            <g fill="${C.texto}" font-size="${fs}" font-weight="600">
+                <text x="${mL[0] - fs}" y="${mL[1] + fs * 1.7}" text-anchor="middle">${fmt(lado(el, 'largo'))} m</text>
+                <text x="${mA[0] + fs * 1.4}" y="${mA[1] + fs * 1.5}">${fmt(lado(el, 'ancho'))} m</text>
+                <text x="${mE[0] + fs * 0.8}" y="${mE[1] + fs * 3}" fill="${C.acento}">e = ${fmt(Er, 1)} cm</text>
+            </g>
+        </svg>`;
+    }
+
+    function svgPiso(el) {
+        const W = lado(el, 'largo') * 100, H = lado(el, 'ancho') * 100, id = el.id;
+        if (W <= 0 || H <= 0) return vacioSVG('Cargá largo y ancho');
+        const fs = clamp(Math.max(W, H) * 0.04, 9, 34), pad = fs * 3;
+        const cer = PROD[el.ceramico_id];
+        const tw = (cer && num(cer.largo_cm)) || 45, th = (cer && num(cer.ancho_cm)) || tw;
+        const g = Math.max(0.4, tw * 0.012), trab = el.colocacion === 'trabada';
+        const T = (x, y, o) => `<rect x="${x + g}" y="${y + g}" width="${tw - g * 2}" height="${th - g * 2}" rx="${g}" fill="url(#bisel-${id})" opacity="${o}"/>`;
+        const pat = `<pattern id="pis-${id}" width="${tw * 2}" height="${th * 2}" patternUnits="userSpaceOnUse">
+            <rect width="${tw * 2}" height="${th * 2}" fill="#cbd5e1"/>
+            ${T(0, 0, 1)}${T(tw, 0, .92)}
+            ${trab ? `${T(-tw / 2, th, .95)}${T(tw / 2, th, 1)}${T(tw * 1.5, th, .95)}` : `${T(0, th, .94)}${T(tw, th, 1)}`}
+        </pattern>
+        <linearGradient id="bisel-${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f8fafc"/><stop offset="1" stop-color="#e2e8f0"/></linearGradient>`;
+        const animar = !yaAnimado.has(id) && !reduceMotion;
+        return `<svg class="obra-svg" viewBox="${-pad} ${-pad} ${W + pad * 2} ${H + pad * 2.2}" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+            <defs>${defsComunes(id)}${pat}</defs>
+            <g filter="url(#sombra-${id})" class="${animar ? 'obra-barrer' : ''}">
+                <rect width="${W}" height="${H}" fill="url(#pis-${id})"/>
+                <rect width="${W}" height="${H}" fill="none" stroke="#64748b" stroke-opacity=".45" stroke-width="${fs * 0.1}"/>
+            </g>
+            <text x="${fs * 0.6}" y="${fs * 1.5}" font-size="${fs * 0.85}" font-weight="600" fill="${C.texto}">${fmt(tw, 1)} × ${fmt(th, 1)} cm${trab ? ' · trabada' : ''}</text>
+            ${cotaH(0, W, H + fs * 2.4, fs, fmt(lado(el, 'largo')) + ' m')}
+            ${cotaV(0, H, -fs * 1.5, fs, fmt(lado(el, 'ancho')) + ' m')}
+        </svg>`;
+    }
+
+    function vacioSVG(t) {
+        return `<div class="h-[300px] flex items-center justify-center text-sm text-slate-400">${t}</div>`;
+    }
+
+    function dibujar(el) {
+        const cont = $('svg-' + el.id);
+        if (!cont) return;
+        const def = TIPOS[el.tipo];
+        cont.innerHTML = def.pared ? svgPared(el) : (el.tipo === 'PISO' ? svgPiso(el) : svgLosa(el));
+        if (!yaAnimado.has(el.id)) setTimeout(() => yaAnimado.add(el.id), 50);
+        (el.aberturas || []).forEach(a => yaAnimado.add(a.id));
+        if (def.pared) conectarArrastre(el);
+    }
+
+    // Anima el cambio de medidas (el muro "crece" hasta la medida nueva)
+    const CLAVES_ANIM = ['largo', 'alto', 'ancho', 'espesor_cm'];
+    function animarHacia(el) {
+        const destino = Object.fromEntries(CLAVES_ANIM.map(k => [k, num(el[k])]));
+        const desde = vista[el.id] ? { ...vista[el.id] } : destino;
+        if (reduceMotion || !vista[el.id]) { vista[el.id] = destino; dibujar(el); return; }
+        const t0 = performance.now(), dur = 280;
+        const paso = (t) => {
+            const p = Math.min((t - t0) / dur, 1), e = 1 - Math.pow(1 - p, 3);
+            vista[el.id] = Object.fromEntries(CLAVES_ANIM.map(k => [k, desde[k] + (destino[k] - desde[k]) * e]));
+            dibujar(el);
+            if (p < 1) el._anim = requestAnimationFrame(paso);
+        };
+        cancelAnimationFrame(el._anim);
+        el._anim = requestAnimationFrame(paso);
+    }
+
+    // =========================================================
+    // ARRASTRAR ABERTURAS
+    // =========================================================
+    function conectarArrastre(el) {
+        const svg = document.querySelector(`#svg-${el.id} svg`);
+        if (!svg) return;
+        const W = num(el.largo) * 100, H = num(el.alto) * 100;
+        const fs = clamp(Math.max(W, H) * 0.04, 9, 34);
+        const punto = e => {
+            const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+            return pt.matrixTransform(svg.getScreenCTM().inverse());
+        };
+        let drag = null;
+
+        const redibujarCapa = () => {
+            const capa = svg.querySelector(`[data-capa-ab="${el.id}"]`);
+            if (capa) capa.innerHTML = capaAberturas(el, W, H, fs, el.id);
+        };
+
+        svg.addEventListener('pointerdown', e => {
+            const g = e.target.closest('.ab');
+            if (!g) {
+                if (seleccion[el.id]) { seleccion[el.id] = null; redibujarCapa(); listaAberturas(el); }
+                return;
+            }
+            const a = el.aberturas.find(x => x.id === g.dataset.ab);
+            if (!a) return;
+            e.preventDefault();
+            seleccion[el.id] = a.id;
+            const p = punto(e);
+            drag = { a, modo: e.target.closest('[data-handle]') ? 'tam' : 'mover', p0: p,
+                     x: num(a.x) * 100, y: num(a.y) * 100, w: num(a.ancho) * 100, h: num(a.alto) * 100 };
+            svg.setPointerCapture(e.pointerId);
+            svg.classList.add('arrastrando');
+            redibujarCapa();
+            listaAberturas(el);
+        });
+
+        svg.addEventListener('pointermove', e => {
+            if (!drag) return;
+            const p = punto(e), dx = p.x - drag.p0.x, dy = p.y - drag.p0.y, a = drag.a;
+            if (drag.modo === 'mover') {
+                a.x = +(clamp(snap(drag.x + dx), 0, Math.max(W - drag.w, 0)) / 100).toFixed(2);
+                a.y = +(clamp(snap(drag.y - dy), 0, Math.max(H - drag.h, 0)) / 100).toFixed(2);
+            } else {
+                a.ancho = +(clamp(snap(drag.w + dx), 20, W - drag.x) / 100).toFixed(2);
+                a.alto = +(clamp(snap(drag.h - dy), 20, H - drag.y) / 100).toFixed(2);
+            }
+            redibujarCapa();
+        });
+
+        const soltar = () => {
+            if (!drag) return;
+            drag = null;
+            svg.classList.remove('arrastrando');
+            listaAberturas(el);
+            programar();
+        };
+        svg.addEventListener('pointerup', soltar);
+        svg.addEventListener('pointercancel', soltar);
+
+        svg.setAttribute('tabindex', '0');
+        svg.addEventListener('keydown', e => {
+            const a = (el.aberturas || []).find(x => x.id === seleccion[el.id]);
+            if (!a) return;
+            const d = { ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, 5], ArrowDown: [0, -5] }[e.key];
+            if (e.key === 'Delete' || e.key === 'Backspace') {
+                el.aberturas = el.aberturas.filter(x => x !== a); seleccion[el.id] = null;
+            } else if (d) {
+                a.x = +(clamp(num(a.x) * 100 + d[0], 0, W - num(a.ancho) * 100) / 100).toFixed(2);
+                a.y = +(clamp(num(a.y) * 100 + d[1], 0, H - num(a.alto) * 100) / 100).toFixed(2);
+            } else return;
+            e.preventDefault();
+            redibujarCapa(); listaAberturas(el); programar();
+        });
+    }
+
+    function agregarAbertura(el, tipo) {
+        const t = ABERTURAS[tipo], largo = num(el.largo), alto = num(el.alto);
+        const ancho = Math.min(t.ancho, largo), h = Math.min(t.alto, Math.max(alto - t.y, 0.3));
+        // Busca un lugar libre de izquierda a derecha
+        let x = 0.4;
+        const ocupados = (el.aberturas || []).map(a => [num(a.x), num(a.x) + num(a.ancho)]).sort((p, q) => p[0] - q[0]);
+        for (const [a0, a1] of ocupados) { if (x + ancho + 0.2 <= a0) break; x = Math.max(x, a1 + 0.3); }
+        if (x + ancho > largo) x = Math.max(0, (largo - ancho) / 2);
+        const a = { id: uid(), tipo, ancho: +ancho.toFixed(2), alto: +h.toFixed(2), x: +x.toFixed(2), y: Math.min(t.y, Math.max(alto - h, 0)) };
+        el.aberturas = el.aberturas || [];
+        el.aberturas.push(a);
+        seleccion[el.id] = a.id;
+        dibujar(el); listaAberturas(el); programar();
+    }
+
+    // =========================================================
+    // CÁLCULO
+    // =========================================================
+    let timer = null, pedido = 0;
+    function programar() {
+        guardar();
+        clearTimeout(timer);
+        if (config.onCalculando) config.onCalculando();
+        timer = setTimeout(calcular, 320);
+    }
+    async function calcular() {
+        const n = ++pedido;
+        try {
+            const r = await fetch(config.urlCalcular, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': config.csrf },
+                body: JSON.stringify(estado),
+            });
+            const data = await r.json();
+            if (n !== pedido) return;
+            if (!r.ok) throw new Error(data.error || 'Error al calcular');
+            ultimo = data;
+            resultadosElementos(data);
+            if (config.onResultado) config.onResultado(data);
+        } catch (e) {
+            if (n !== pedido) return;
+            if (config.onError) config.onError(e);
+        }
+    }
+
+    function resultadosElementos(data) {
+        data.elementos.forEach(r => {
+            const cont = $('res-' + r.id);
+            if (!cont) return;
+            const m = r.metricas || {}, chips = [];
+            if (m.superficie_m2 !== undefined) chips.push(`${fmt(m.superficie_m2)} m² netos`);
+            if (m.aberturas_m2) chips.push(`−${fmt(m.aberturas_m2)} m² de aberturas`);
+            if (m.superficie_pintada_m2) chips.push(`${fmt(m.superficie_pintada_m2)} m² pintados`);
+            if (m.volumen_m3) chips.push(`${fmt(m.volumen_m3, 3)} m³`);
+            if (m.ladrillos_por_m2) chips.push(`${fmt(m.ladrillos_por_m2, 1)} ladrillos/m²`);
+            if (m.espesor_cm) chips.push(`espesor ${fmt(m.espesor_cm, 1)} cm`);
+            if (m.mortero_m3) chips.push(`${fmt(m.mortero_m3, 3)} m³ de mezcla`);
+            const mats = (r.materiales || []).map(x => `<span class="inline-flex items-center gap-1 mr-3 mb-1 text-slate-600 dark:text-slate-300">
+                ${esc(x.detalle)}: <b class="text-slate-800 dark:text-white">${fmt(x.cantidad, x.unidad === 'un' ? 0 : 2)} ${x.unidad}</b></span>`).join('');
+            const avisos = (r.advertencias || []).map(a => `<p class="text-amber-600 dark:text-amber-400 mt-1">⚠ ${esc(a)}</p>`).join('');
+            cont.innerHTML = `<div class="flex flex-wrap gap-1.5 mb-2">${chips.map((c, i) =>
+                `<span class="obra-chip px-2.5 py-1 rounded-full bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 font-semibold" style="animation-delay:${i * 40}ms">${c}</span>`).join('')}</div>
+                ${mats ? `<div>${mats}</div>` : ''}${avisos}`;
+        });
+    }
+
+    // =========================================================
+    // EVENTOS
+    // =========================================================
+    if (contBasicos) contBasicos.addEventListener('change', e => {
+        const rol = e.target.dataset.basico;
+        if (rol) { estado.basicos[rol] = e.target.value; programar(); }
+    });
+
+    if (contBotones) contBotones.addEventListener('click', e => {
+        const b = e.target.closest('[data-agregar]');
+        if (!b) return;
+        const el = nuevo(b.dataset.agregar, false);
+        estado.elementos.push(el);
+        contElementos.insertAdjacentHTML('beforeend', tarjeta(el, estado.elementos.length - 1));
+        if (contVacio) contVacio.classList.add('hidden');
+        animarHacia(el); listaAberturas(el);
+        setTimeout(() => $('card-' + el.id)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60);
+        programar();
+    });
+
+    function alCambiar(e) {
+        const t = e.target;
+        // Campos de aberturas
+        if (t.dataset && t.dataset.abK) {
+            const el = estado.elementos.find(x => x.id === t.dataset.abEl);
+            const a = el && el.aberturas.find(x => x.id === t.dataset.abId);
+            if (!a) return;
+            a[t.dataset.abK] = t.dataset.abK === 'tipo' ? t.value : num(t.value);
+            seleccion[el.id] = a.id;
+            dibujar(el);
+            if (e.type === 'change') listaAberturas(el);
+            programar();
+            return;
+        }
+        if (!t.dataset || !t.dataset.el) return;
+        const el = estado.elementos.find(x => x.id === t.dataset.el);
+        if (!el) return;
+        el[t.dataset.k] = t.type === 'checkbox' ? t.checked : t.value;
+        if (t.dataset.k !== 'nombre') {
+            if (CLAVES_ANIM.includes(t.dataset.k)) animarHacia(el); else dibujar(el);
+        }
+        programar();
+    }
+    contElementos.addEventListener('input', alCambiar);
+    contElementos.addEventListener('change', alCambiar);
+
+    contElementos.addEventListener('click', e => {
+        const add = e.target.closest('[data-ab-agregar]');
+        if (add) { const el = estado.elementos.find(x => x.id === add.dataset.elId); if (el) agregarAbertura(el, add.dataset.abAgregar); return; }
+
+        const abBorrar = e.target.closest('[data-ab-borrar]');
+        if (abBorrar) {
+            const el = estado.elementos.find(x => x.id === abBorrar.dataset.abEl);
+            el.aberturas = el.aberturas.filter(a => a.id !== abBorrar.dataset.abBorrar);
+            dibujar(el); listaAberturas(el); programar();
+            return;
+        }
+        const fila = e.target.closest('[data-ab-fila]');
+        if (fila && !e.target.closest('input,select,button')) {
+            const el = estado.elementos.find(x => x.id === fila.dataset.abEl);
+            seleccion[el.id] = fila.dataset.abFila; dibujar(el); listaAberturas(el);
+            return;
+        }
+
+        const borrar = e.target.closest('[data-borrar]'), dup = e.target.closest('[data-duplicar]');
+        if (borrar) {
+            const card = $('card-' + borrar.dataset.borrar);
+            estado.elementos = estado.elementos.filter(x => x.id !== borrar.dataset.borrar);
+            if (card && !reduceMotion) {
+                card.style.height = card.offsetHeight + 'px';
+                card.classList.add('saliendo');
+                setTimeout(renderElementos, 270);
+            } else renderElementos();
+            programar();
+        } else if (dup) {
+            const i = estado.elementos.findIndex(x => x.id === dup.dataset.duplicar);
+            if (i < 0) return;
+            const o = estado.elementos[i];
+            const copia = JSON.parse(JSON.stringify({ ...o, _anim: undefined }));
+            copia.id = uid(); copia.nombre = o.nombre + ' (copia)';
+            (copia.aberturas || []).forEach(a => a.id = uid());
+            estado.elementos.splice(i + 1, 0, copia);
+            renderElementos();
+            programar();
+        }
+    });
+
+    // =========================================================
+    // API
+    // =========================================================
+    function iniciar() {
+        renderBasicos();
+        renderBotones();
+        if (!estado.elementos.length) estado.elementos.push(nuevo('MURO', true));
+        estado.elementos.forEach(el => vista[el.id] = Object.fromEntries(CLAVES_ANIM.map(k => [k, num(el[k])])));
+        renderElementos();
+        calcular();
+    }
+
+    return {
+        iniciar,
+        get estado() { return estado; },
+        get resultado() { return ultimo; },
+        vaciar() {
+            estado.elementos = [];
+            renderElementos();
+            programar();
+        },
+        recalcular: calcular,
+    };
+};
+</script>

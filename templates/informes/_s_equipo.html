@@ -1,0 +1,25 @@
+{% load nx %}
+<div class="nx-card overflow-hidden">
+    <div class="nx-card-h"><h3>Ventas por vendedor</h3></div>
+    {% if d.filas %}
+    <div class="p-5 grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="h-72"><canvas id="g-equipo"></canvas></div>
+        <table class="nx-tabla">
+            <thead><tr><th>Vendedor</th><th class="num">Ventas</th><th class="num">Ticket</th><th class="num">Ganancia</th><th class="num">Total</th></tr></thead>
+            <tbody>{% for f in d.filas %}<tr><td class="font-semibold">{{ f.nombre }}</td><td class="num">{{ f.n }}</td><td class="num">{{ f.ticket|pesos }}</td>
+                <td class="num text-emerald-600">{{ f.ganancia|pesos }}</td><td class="num font-bold">{{ f.total|pesos }}</td></tr>{% endfor %}</tbody>
+        </table>
+    </div>
+    {% else %}<p class="nx-vacio">Sin ventas en el período.</p>{% endif %}
+</div>
+{{ d.filas|length|json_script:"dato-n-equipo" }}
+<script id="dato-equipo" type="application/json">[{% for f in d.filas %}{"nombre": "{{ f.nombre|escapejs }}", "total": {{ f.total|stringformat:'f' }}, "ganancia": {{ f.ganancia|stringformat:'f' }}}{% if not forloop.last %},{% endif %}{% endfor %}]</script>
+<script>
+nxListo(() => {
+    const f = JSON.parse(document.getElementById('dato-equipo').textContent);
+    if (f.length) nxGrafico('g-equipo', 'bar', { labels: f.map(x => x.nombre), datasets: [
+        { label: 'Total', data: f.map(x => x.total), backgroundColor: '#6366f1', borderRadius: 8, maxBarThickness: 30 },
+        { label: 'Ganancia', data: f.map(x => x.ganancia), backgroundColor: '#10b981', borderRadius: 8, maxBarThickness: 30 }] },
+        { moneda: true, extra: { plugins: { legend: { display: true, position: 'top', align: 'end' } } } });
+});
+</script>

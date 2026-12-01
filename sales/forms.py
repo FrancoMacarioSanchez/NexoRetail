@@ -133,3 +133,19 @@ class VentaConEnvioForm(forms.ModelForm):
             'medio_pago': forms.Select(attrs={'class': 'w-full px-3 py-2 bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl text-gray-800 dark:text-white text-sm outline-none'}),
             'estado_pago': forms.Select(attrs={'class': 'w-full px-3 py-2 bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl text-gray-800 dark:text-white text-sm outline-none'}),
         }
+        
+from django import forms
+from .models import MedioPago
+
+class MedioPagoForm(forms.ModelForm):
+    class Meta:
+        model = MedioPago
+        fields = ['nombre', 'codigo_afip', 'permite_comprobante_interno', 'activo']
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field_name, field in self.fields.items():
+            if isinstance(field.widget, forms.CheckboxInput):
+                field.widget.attrs['class'] = 'w-5 h-5 text-accent bg-gray-100 border-gray-300 rounded focus:ring-accent dark:bg-gray-700 dark:border-gray-600'
+            else:
+                field.widget.attrs['class'] = 'w-full px-4 py-2 bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg text-gray-800 dark:text-white outline-none focus:ring-2 focus:ring-accent transition-colors'

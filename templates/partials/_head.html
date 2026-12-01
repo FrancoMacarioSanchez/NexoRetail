@@ -1,0 +1,184 @@
+{# Recursos y estilos comunes a todas las pantallas (sistema interno, POS, login y calculadora pública). #}
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="view-transition" content="same-origin">
+<meta name="theme-color" content="#4f46e5">
+
+<script>
+    // Tema antes de pintar (evita el parpadeo claro/oscuro)
+    (function () {
+        try {
+            var t = localStorage.getItem('color-theme');
+            if (t === 'dark' || (!t && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                document.documentElement.classList.add('dark');
+            }
+        } catch (e) { }
+    })();
+</script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+    // Paleta: "blue" pasa a ser el índigo de marca y "gray" un slate frío,
+    // así todas las pantallas existentes toman el estilo nuevo sin reescribirlas.
+    const MARCA = {
+        50: '#eef2ff', 100: '#e0e7ff', 200: '#c7d2fe', 300: '#a5b4fc', 400: '#818cf8',
+        500: '#6366f1', 600: '#4f46e5', 700: '#4338ca', 800: '#3730a3', 900: '#312e81', 950: '#1e1b4b'
+    };
+    const NEUTRO = {
+        50: '#f8fafc', 100: '#f1f5f9', 200: '#e2e8f0', 300: '#cbd5e1', 400: '#94a3b8',
+        500: '#64748b', 600: '#475569', 700: '#334155', 800: '#1e293b', 900: '#0f172a', 950: '#020617'
+    };
+    tailwind.config = {
+        darkMode: 'class',
+        theme: {
+            extend: {
+                fontFamily: { sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'] },
+                colors: {
+                    blue: MARCA, gray: NEUTRO,
+                    accent: '#4f46e5', primary: '#0f172a',
+                },
+                boxShadow: {
+                    sm: '0 1px 2px 0 rgb(15 23 42 / .04), 0 1px 3px 0 rgb(15 23 42 / .04)',
+                    DEFAULT: '0 1px 3px 0 rgb(15 23 42 / .06), 0 1px 2px -1px rgb(15 23 42 / .06)',
+                    md: '0 4px 12px -2px rgb(15 23 42 / .08), 0 2px 4px -2px rgb(15 23 42 / .05)',
+                    lg: '0 12px 28px -6px rgb(15 23 42 / .12), 0 4px 10px -4px rgb(15 23 42 / .06)',
+                    xl: '0 22px 45px -12px rgb(15 23 42 / .18)',
+                    sidebar: '0 0 0 1px rgb(255 255 255 / .04)',
+                },
+                borderRadius: { xl: '0.9rem', '2xl': '1.15rem' },
+            }
+        }
+    }
+</script>
+<script src="https://unpkg.com/htmx.org@1.9.10"></script>
+
+<style>
+    /* ================================================================
+       BASE
+       ================================================================ */
+    html { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+    body { font-feature-settings: "cv02", "cv03", "cv04", "cv11"; }
+    * { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+    .dark * { scrollbar-color: #334155 transparent; }
+    ::selection { background: rgb(99 102 241 / .22); }
+
+    /* ================================================================
+       TRANSICIONES ENTRE PÁGINAS (View Transitions API)
+       ================================================================ */
+    @view-transition { navigation: auto; }
+    ::view-transition-old(root) { animation: nxSalir .18s ease-in both; }
+    ::view-transition-new(root) { animation: nxEntrar .32s cubic-bezier(.2,.8,.2,1) both; }
+    #sidebar { view-transition-name: nx-sidebar; }
+    #topbar { view-transition-name: nx-topbar; }
+    ::view-transition-group(nx-sidebar), ::view-transition-group(nx-topbar) { animation: none; }
+    @keyframes nxSalir { to { opacity: 0; transform: translateY(-4px); } }
+    @keyframes nxEntrar { from { opacity: 0; transform: translateY(8px); } }
+
+    /* Entrada escalonada del contenido */
+    .nx-entrada > * { animation: nxSubir .5s cubic-bezier(.2,.8,.2,1) both; }
+    .nx-entrada > *:nth-child(2) { animation-delay: .04s; }
+    .nx-entrada > *:nth-child(3) { animation-delay: .08s; }
+    .nx-entrada > *:nth-child(4) { animation-delay: .12s; }
+    .nx-entrada > *:nth-child(n+5) { animation-delay: .16s; }
+    .nx-entrada > .space-y-6 > * { animation: nxSubir .5s cubic-bezier(.2,.8,.2,1) both; }
+    .nx-entrada > .space-y-6 > *:nth-child(2) { animation-delay: .05s; }
+    .nx-entrada > .space-y-6 > *:nth-child(3) { animation-delay: .10s; }
+    .nx-entrada > .space-y-6 > *:nth-child(n+4) { animation-delay: .15s; }
+    @keyframes nxSubir { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+    /* ================================================================
+       SUPERFICIES, TABLAS Y CONTROLES (afinan las pantallas existentes)
+       ================================================================ */
+    #main-content .bg-white.rounded-xl, #main-content .bg-white.rounded-2xl {
+        border-color: rgb(226 232 240 / .8);
+        transition: box-shadow .25s ease, border-color .25s ease, transform .25s ease;
+    }
+    .dark #main-content .dark\:bg-gray-800 { background-color: rgb(15 23 42) !important; }
+    .dark #main-content .dark\:border-gray-700 { border-color: rgb(30 41 59) !important; }
+
+    #main-content table thead th { letter-spacing: .06em; }
+    #main-content table tbody tr { transition: background-color .15s ease; }
+    #main-content table tbody tr:hover { background-color: rgb(99 102 241 / .035); }
+    .dark #main-content table tbody tr:hover { background-color: rgb(99 102 241 / .07); }
+
+    #main-content input:not([type=checkbox]):not([type=radio]):not([type=color]),
+    #main-content select, #main-content textarea {
+        transition: border-color .18s ease, box-shadow .18s ease, background-color .18s ease;
+    }
+    #main-content input:focus, #main-content select:focus, #main-content textarea:focus {
+        outline: none; border-color: #6366f1 !important; box-shadow: 0 0 0 3px rgb(99 102 241 / .18) !important;
+    }
+
+    #main-content button, #main-content a.rounded-xl, #main-content a.rounded-lg {
+        transition: background-color .18s ease, color .18s ease, border-color .18s ease,
+                    box-shadow .2s ease, transform .15s ease;
+    }
+    #main-content button:active:not(:disabled), #main-content a.rounded-xl:active { transform: scale(.97); }
+    #main-content .bg-accent { background-image: linear-gradient(135deg, #6366f1, #4f46e5); box-shadow: 0 6px 16px -6px rgb(79 70 229 / .55); }
+    #main-content .bg-accent:hover { background-image: linear-gradient(135deg, #4f46e5, #4338ca); box-shadow: 0 10px 22px -8px rgb(79 70 229 / .6); }
+
+    /* ================================================================
+       COMPONENTES REUTILIZABLES
+       ================================================================ */
+    .nx-card { background: #fff; border: 1px solid rgb(226 232 240 / .8); border-radius: 1.15rem; box-shadow: 0 1px 2px rgb(15 23 42 / .04); }
+    .dark .nx-card { background: rgb(15 23 42); border-color: rgb(30 41 59); }
+    .nx-card-h { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: 1rem 1.25rem; border-bottom: 1px solid rgb(241 245 249); }
+    .dark .nx-card-h { border-color: rgb(30 41 59); }
+    .nx-card-h h3 { font-size: .9rem; font-weight: 700; color: rgb(15 23 42); }
+    .dark .nx-card-h h3 { color: #fff; }
+    .nx-tabla { width: 100%; font-size: .85rem; }
+    .nx-tabla thead th { position: sticky; top: 0; background: rgb(248 250 252); color: rgb(100 116 139); font-size: .68rem; font-weight: 700;
+                         text-transform: uppercase; letter-spacing: .06em; padding: .65rem 1rem; text-align: left; white-space: nowrap; }
+    .dark .nx-tabla thead th { background: rgb(2 6 23 / .6); }
+    .nx-tabla td { padding: .65rem 1rem; border-top: 1px solid rgb(241 245 249); }
+    .dark .nx-tabla td { border-color: rgb(30 41 59); }
+    .nx-tabla tbody tr { transition: background-color .15s ease; }
+    .nx-tabla tbody tr:hover { background: rgb(99 102 241 / .04); }
+    .nx-tabla .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .nx-barra { height: 6px; border-radius: 99px; background: rgb(241 245 249); overflow: hidden; }
+    .dark .nx-barra { background: rgb(30 41 59); }
+    .nx-barra > span { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #6366f1, #a855f7);
+                       transform-origin: left; animation: nxCrecer .9s cubic-bezier(.2,.8,.2,1) both; }
+    @keyframes nxCrecer { from { transform: scaleX(0); } }
+    .nx-vacio { padding: 2.5rem 1rem; text-align: center; font-size: .85rem; color: rgb(148 163 184); }
+
+    /* ================================================================
+       MODALES (los que inyecta HTMX en #modal-container)
+       ================================================================ */
+    #modal-container > .fixed { animation: nxFondo .22s ease both; }
+    #modal-container > .fixed > div { animation: nxModal .32s cubic-bezier(.2,.9,.25,1.15) both; }
+    @keyframes nxFondo { from { opacity: 0; } }
+    @keyframes nxModal { from { opacity: 0; transform: translateY(14px) scale(.97); } }
+
+    /* HTMX: lo que llega aparece suave */
+    .htmx-added { animation: nxSubir .35s ease both; }
+    tbody.htmx-settling, .htmx-settling > tr { animation: nxAparecer .3s ease both; }
+    .htmx-request.htmx-indicator, .htmx-request .htmx-indicator { opacity: 1; }
+    @keyframes nxAparecer { from { opacity: .35; } }
+
+    /* ================================================================
+       BARRA DE CARGA SUPERIOR
+       ================================================================ */
+    #nx-progreso {
+        position: fixed; top: 0; left: 0; height: 3px; width: 0; z-index: 9999; opacity: 0;
+        background: linear-gradient(90deg, #6366f1, #a855f7, #ec4899);
+        box-shadow: 0 0 12px rgb(168 85 247 / .6); transition: width .4s ease, opacity .3s ease;
+    }
+
+    /* ================================================================
+       TOASTS
+       ================================================================ */
+    .nx-toast { animation: nxToast .45s cubic-bezier(.2,.9,.25,1.1) both; }
+    .nx-toast.fuera { animation: nxToastFuera .3s ease-in forwards; }
+    @keyframes nxToast { from { opacity: 0; transform: translateY(12px) scale(.96); } }
+    @keyframes nxToastFuera { to { opacity: 0; transform: translateX(24px); } }
+
+    @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+        @view-transition { navigation: none; }
+    }
+</style>

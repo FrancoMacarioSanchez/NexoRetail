@@ -1,0 +1,30 @@
+{% load nx %}
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    {% include 'informes/_kpi.html' with titulo='Solicitudes recibidas' valor=d.n|numero sub='desde la calculadora pública' %}
+    {% include 'informes/_kpi.html' with titulo='Presupuestadas' valor=d.presupuestadas|numero sub=d.tasa|default_if_none:'—'|concat:'% de conversión' color='from-emerald-500/20 to-teal-500/5' %}
+    <div class="nx-card p-5 col-span-2 flex flex-col justify-center">
+        <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">Estado</p>
+        <div class="flex flex-wrap gap-2">{% for e in d.por_estado %}<span class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-semibold">{{ e.nombre }}: {{ e.n }}</span>{% empty %}<span class="text-sm text-slate-400">Sin solicitudes en el período.</span>{% endfor %}</div>
+        <a href="{% url 'calculadora_publica' %}" target="_blank" class="text-xs font-semibold text-indigo-600 hover:underline mt-3">Abrir la calculadora pública ↗</a>
+    </div>
+</div>
+<div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+    <div class="nx-card xl:col-span-2 overflow-hidden">
+        <div class="nx-card-h"><h3>Materiales más pedidos</h3><span class="text-xs text-slate-400">demanda anticipada para planificar compras</span></div>
+        <div class="overflow-x-auto max-h-[460px]"><table class="nx-tabla">
+            <thead><tr><th>Material</th><th class="num">Solicitudes</th><th class="num">Unidades pedidas</th></tr></thead>
+            <tbody>{% for m in d.materiales %}<tr><td class="font-semibold">{{ m.nombre }}</td><td class="num">{{ m.solicitudes }}</td><td class="num font-bold">{{ m.unidades|numero:2 }} <span class="text-xs text-slate-400 font-normal">{{ m.unidad }}</span></td></tr>
+            {% empty %}<tr><td colspan="3" class="nx-vacio">Sin solicitudes en el período.</td></tr>{% endfor %}</tbody>
+        </table></div>
+    </div>
+    <div class="nx-card overflow-hidden">
+        <div class="nx-card-h"><h3>Qué construyen</h3></div>
+        <div class="p-5 space-y-3">
+            {% with tope=d.tipos.0.n %}
+            {% for t in d.tipos %}<div><div class="flex justify-between text-sm"><span class="font-semibold">{{ t.nombre }}</span><span class="font-bold">{{ t.n }}</span></div>
+                <div class="nx-barra mt-1.5"><span style="width: {{ t.n|porcentaje_de:tope }}%"></span></div></div>
+            {% empty %}<p class="nx-vacio">Sin datos.</p>{% endfor %}
+            {% endwith %}
+        </div>
+    </div>
+</div>

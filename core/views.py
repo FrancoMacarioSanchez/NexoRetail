@@ -21,6 +21,10 @@ import json
 from sales.models import Venta, Presupuesto, Envio
 from productos.models import Producto 
 
+from django.contrib.auth.decorators import login_required
+
+
+@login_required
 def dashboard_view(request):
     hoy = timezone.now()
     inicio_mes = hoy.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
