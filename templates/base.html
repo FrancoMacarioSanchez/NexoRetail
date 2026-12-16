@@ -359,5 +359,9 @@ function openMobileSidebar() { nx.abrirMenu(); }
 function closeMobileSidebar() { nx.cerrarMenu(); }
 </script>
 
+{% if nx_jarvis_url and user.is_authenticated %}
+<script src="{{ nx_jarvis_url }}/static/jarvis/jarvis.js" defer data-endpoint="{% url 'chatbot_procesar' %}"
+        data-saludo="¡Hola! Soy Jarvis. Pedime un presupuesto, consultá stock o precios."></script>
+{% endif %}
 </body>
 </html>

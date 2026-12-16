@@ -17,7 +17,10 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = os.getenv('SECRET_KEY')
 
-GEMINI_API_KEY = os.getenv('GEMINI_API_KEY')
+# Jarvis: asistente común de los sistemas CoreX (servicio en el VPS). La clave de Gemini vive allá.
+JARVIS_URL = os.getenv('JARVIS_URL', 'http://127.0.0.1:8006')          # servidor a servidor
+JARVIS_API_KEY = os.getenv('JARVIS_API_KEY', 'clave-dev-nexo')
+JARVIS_PUBLIC_URL = os.getenv('JARVIS_PUBLIC_URL', '')                  # de dónde el navegador baja el avatar; vacío = sin avatar
 
 # SECURITY WARNING: don't run with debug turned on in production!
 # Si DEBUG en el .env es "True", será verdadero, de lo contrario será False.

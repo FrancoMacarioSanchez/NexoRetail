@@ -3,9 +3,9 @@ import json
 from decimal import Decimal
 from datetime import datetime, date
 
-import google.generativeai as genai
 
 from django.conf import settings
+from core import jarvis
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
@@ -1792,10 +1792,6 @@ def descargar_factura_pdf(
 # CHATBOT - GEMINI
 # ============================================================
 
-genai.configure(
-    api_key=settings.GEMINI_API_KEY
-)
-
 
 @login_required
 def chatbot_procesar_view(request):
@@ -1807,51 +1803,9 @@ def chatbot_procesar_view(request):
             ''
         )
 
-        prompt = f"""
-Eres el cerebro de un chatbot para un corralón de materiales/mayorista llamado NexoRetail.
-
-Tu trabajo es analizar el mensaje del usuario y extraer la intención y los parámetros en formato JSON estricto.
-
-Las intenciones posibles son:
-
-- "crear_presupuesto": Si pide armar un presupuesto, cotización o pedido.
-- "consultar_stock": Si pregunta si hay disponibilidad o cuánto queda de un producto.
-- "consultar_precio": Si pregunta cuánto vale o el precio de un producto.
-- "general": Para saludos, agradecimientos o consultas que no apliquen a las anteriores.
-
-Debes responder UNICAMENTE con un objeto JSON con esta estructura exacta:
-
-{{
-    "intencion": "una de las opciones",
-    "cliente": "nombre del cliente si lo menciona, o null",
-    "productos": [
-        {{
-            "nombre": "nombre limpio del producto",
-            "cantidad": 1.0
-        }}
-    ],
-    "respuesta_bot": "Si la intención es 'general', escribe aquí tu respuesta conversacional amigable. Si no, déjalo en null."
-}}
-
-Mensaje del usuario: "{mensaje_usuario}"
-"""
-
         try:
 
-            model = genai.GenerativeModel(
-                'gemini-flash-latest'
-            )
-
-            response = model.generate_content(
-                prompt,
-                generation_config={
-                    "response_mime_type": "application/json"
-                }
-            )
-
-            data = json.loads(
-                response.text
-            )
+            data = jarvis.interpretar('chat', request.user, mensaje=mensaje_usuario)
 
             intencion = data.get(
                 'intencion'
