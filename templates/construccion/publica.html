@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    {% include 'partials/_head.html' %}
+    <title>Calculadora de materiales · {{ comercio.nombre }}</title>
+    <meta name="description" content="Calculá cuántos ladrillos, bolsas de cemento, arena y demás materiales necesitás para tu obra.">
+    <style>
+        .hero-fondo {
+            background:
+                radial-gradient(60% 80% at 10% 0%, rgb(99 102 241 / .35), transparent 60%),
+                radial-gradient(50% 70% at 100% 20%, rgb(236 72 153 / .22), transparent 60%),
+                radial-gradient(40% 60% at 60% 100%, rgb(14 165 233 / .18), transparent 60%),
+                #0b1120;
+        }
+        /* ---------- Parallax ---------- */
+        .capa { will-change: transform, opacity; }
+        .flota { animation: flota var(--d, 7s) ease-in-out infinite; }
+        @keyframes flota { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-14px) rotate(var(--r, -3deg)); } }
+        .casa-3d { transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .25s ease-out; transform-style: preserve-3d; }
+        .chip-vidrio { display: inline-flex; align-items: center; gap: .4rem; padding: .6rem .95rem; border-radius: 1rem; font-size: .85rem; white-space: nowrap;
+            background: rgb(255 255 255 / .12); border: 1px solid rgb(255 255 255 / .22); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+            box-shadow: 0 20px 40px -12px rgb(0 0 0 / .5), inset 0 1px 0 rgb(255 255 255 / .2); }
+        .estrella { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #fff; box-shadow: 0 0 8px 2px rgb(165 180 252 / .8); animation: titilar 3.2s ease-in-out infinite; }
+        @keyframes titilar { 50% { opacity: .2; transform: scale(.6); } }
+        .rueda { animation: rueda 1.6s ease-in-out infinite; }
+        @keyframes rueda { 0% { transform: translateY(0); opacity: 1; } 70% { transform: translateY(10px); opacity: 0; } 100% { opacity: 0; } }
+        .revelar { opacity: 0; transform: translateY(40px) scale(.98); transition: opacity .8s cubic-bezier(.2,.8,.2,1), transform .8s cubic-bezier(.2,.8,.2,1); }
+        .revelar.visible { opacity: 1; transform: none; }
+        @media (prefers-reduced-motion: reduce) { .capa { transform: none !important; opacity: 1 !important; } .flota, .estrella, .rueda { animation: none; } .revelar { opacity: 1; transform: none; } }
+        #modal-pedido { display: none; }
+        #modal-pedido.abierto { display: flex; }
+        #modal-pedido.abierto > div:first-child { animation: nxFondo .2s ease both; }
+        #modal-pedido.abierto > div:last-child { animation: nxModal .32s cubic-bezier(.2,.9,.25,1.1) both; }
+        .fila-mat { animation: nxSubir .35s cubic-bezier(.2,.8,.2,1) both; }
+        html { scroll-behavior: smooth; }
+        @media print { .no-print, #escena, .capa[aria-hidden] { display: none !important; } #hero { min-height: 0 !important; } .capa { transform: none !important; opacity: 1 !important; } .revelar { opacity: 1 !important; transform: none !important; } body { background: #fff !important; } }
+    </style>
+</head>
+<body class="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans">
+
+<header id="hero" class="hero-fondo text-white relative overflow-hidden md:min-h-[88vh] flex flex-col">
+
+    <!-- ============ CAPAS DE FONDO (parallax) ============ -->
+    <div class="capa absolute inset-0 pointer-events-none" data-prof="0.15" aria-hidden="true">
+        <div class="absolute inset-0 opacity-[.35]" style="background: radial-gradient(circle at 1px 1px, rgb(255 255 255 / .35) 1px, transparent 0) 0 0 / 34px 34px; mask-image: linear-gradient(180deg, #000 10%, transparent 75%);"></div>
+        <span class="estrella" style="top:14%; left:8%"></span><span class="estrella" style="top:22%; left:42%; animation-delay:-1.2s"></span>
+        <span class="estrella" style="top:9%; left:68%; animation-delay:-2.1s"></span><span class="estrella" style="top:31%; left:88%; animation-delay:-.6s"></span>
+        <span class="estrella" style="top:44%; left:24%; animation-delay:-2.8s"></span><span class="estrella" style="top:18%; left:94%; animation-delay:-1.7s"></span>
+    </div>
+    <div class="capa absolute pointer-events-none" data-prof="0.35" aria-hidden="true" style="inset:-10% -5% auto -5%; height:120%">
+        <div class="absolute top-[8%] left-[6%] w-[420px] h-[420px] rounded-full bg-indigo-500/35 blur-[90px]"></div>
+        <div class="absolute top-[18%] right-[4%] w-[360px] h-[360px] rounded-full bg-fuchsia-500/25 blur-[90px]"></div>
+        <div class="absolute bottom-[10%] left-[40%] w-[380px] h-[300px] rounded-full bg-sky-500/20 blur-[90px]"></div>
+    </div>
+
+    <!-- Ciudad lejana -->
+    <div class="capa absolute inset-x-0 bottom-0 pointer-events-none" data-prof="0.25" aria-hidden="true">
+        <svg viewBox="0 0 1440 260" preserveAspectRatio="xMidYMax slice" class="w-full h-[200px] md:h-[260px] opacity-40">
+            <g fill="#312e81">
+                <rect x="0" y="150" width="70" height="110"/><rect x="80" y="110" width="50" height="150"/><rect x="140" y="170" width="90" height="90"/>
+                <rect x="250" y="90" width="60" height="170"/><rect x="320" y="140" width="80" height="120"/><rect x="420" y="120" width="45" height="140"/>
+                <rect x="480" y="160" width="110" height="100"/><rect x="610" y="100" width="70" height="160"/><rect x="700" y="150" width="60" height="110"/>
+                <rect x="780" y="80" width="55" height="180"/><rect x="850" y="130" width="100" height="130"/><rect x="970" y="160" width="70" height="100"/>
+                <rect x="1060" y="105" width="60" height="155"/><rect x="1140" y="145" width="95" height="115"/><rect x="1250" y="95" width="55" height="165"/>
+                <rect x="1320" y="155" width="120" height="105"/>
+            </g>
+            <g stroke="#3730a3" stroke-width="4" fill="none">
+                <path d="M300 260 V20 M300 20 H470 M300 20 L250 50 H300 M300 40 L470 20 M440 20 V70"/>
+                <path d="M1180 260 V40 M1180 40 H1340 M1180 40 L1140 62 H1180 M1310 40 V95"/>
+            </g>
+            <rect x="430" y="70" width="22" height="14" fill="#4338ca"/><rect x="1300" y="95" width="22" height="16" fill="#4338ca"/>
+        </svg>
+    </div>
+    <!-- Obra cercana -->
+    <div class="capa absolute inset-x-0 bottom-0 pointer-events-none" data-prof="0.5" aria-hidden="true">
+        <svg viewBox="0 0 1440 200" preserveAspectRatio="xMidYMax slice" class="w-full h-[150px] md:h-[200px]">
+            <defs><linearGradient id="suelo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e1b4b"/><stop offset="1" stop-color="#0b1120"/></linearGradient></defs>
+            <g fill="#1e1b4b">
+                <rect x="40" y="90" width="140" height="110"/><rect x="200" y="120" width="70" height="80"/>
+                <rect x="1180" y="70" width="160" height="130"/><rect x="1360" y="110" width="80" height="90"/>
+            </g>
+            <g stroke="#1e1b4b" stroke-width="6"><path d="M90 90 V20 M150 90 V20 M90 20 H150 M90 55 H150 M1220 70 V0 M1300 70 V0 M1220 30 H1300"/></g>
+            <path d="M0 175 C 240 150, 480 190, 720 172 S 1200 150, 1440 178 V200 H0 Z" fill="url(#suelo)"/>
+        </svg>
+    </div>
+
+    <!-- ============ CONTENIDO ============ -->
+    <div class="relative z-10 max-w-7xl mx-auto px-5 md:px-8 pt-6 pb-24 md:pb-40 w-full flex-1 flex flex-col">
+        <nav class="flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-white/10 ring-1 ring-white/20 backdrop-blur flex items-center justify-center font-black">{{ comercio.nombre|slice:":1" }}</div>
+                <p class="font-bold text-lg tracking-tight">{{ comercio.nombre }}</p>
+            </div>
+            <div class="flex items-center gap-2 no-print">
+                {% if comercio.telefono %}<a href="tel:{{ comercio.telefono }}" class="hidden sm:inline-flex px-3 py-2 rounded-xl text-sm font-semibold bg-white/10 hover:bg-white/20 ring-1 ring-white/15 transition">📞 {{ comercio.telefono }}</a>{% endif %}
+                <button onclick="document.documentElement.classList.toggle('dark')" class="w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 ring-1 ring-white/15 transition" title="Cambiar tema"><svg class="w-5 h-5 mx-auto" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg></button>
+            </div>
+        </nav>
+
+        <div class="flex-1 mt-12 md:mt-0 grid md:grid-cols-[1.25fr_1fr] gap-10 items-center">
+            <div class="capa nx-entrada" data-prof="-0.12" data-mouse="0.3" data-desvanecer="1">
+                <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 ring-1 ring-white/15 backdrop-blur text-xs font-semibold">✨ Gratis · sin registrarte</span>
+                <h1 class="mt-4 text-4xl md:text-6xl font-extrabold tracking-tight leading-[1.04]">Calculá los materiales<br><span class="bg-gradient-to-r from-indigo-300 via-fuchsia-300 to-sky-300 bg-clip-text text-transparent">de tu obra en minutos</span></h1>
+                <p class="mt-5 text-slate-300 text-lg max-w-xl">Cargá las medidas de tus paredes, losas o pisos, ubicá puertas y ventanas, y te decimos cuántos ladrillos, bolsas y metros vas a necesitar.</p>
+                <div class="mt-7 flex flex-wrap gap-3 no-print">
+                    <a href="#calculadora" class="px-6 py-3.5 rounded-xl font-bold text-slate-900 bg-white hover:bg-indigo-50 shadow-xl shadow-indigo-500/25 transition hover:-translate-y-0.5">Empezar a calcular ↓</a>
+                </div>
+            </div>
+
+            <!-- Escena con profundidad -->
+            <div class="hidden md:block relative h-[440px]" id="escena" aria-hidden="true">
+                <div class="capa absolute inset-x-6 top-10" data-prof="0.12" data-mouse="0.6">
+                    <div id="casa" class="casa-3d">
+                        <svg viewBox="0 0 320 230" class="w-full drop-shadow-[0_30px_40px_rgba(0,0,0,.45)]">
+                            <defs><pattern id="hb" width="44" height="22" patternUnits="userSpaceOnUse"><rect width="44" height="22" fill="#e7dfd3"/><rect x="1" y="1" width="42" height="9" rx="1.5" fill="#c2602f"/><rect x="-21" y="12" width="42" height="9" rx="1.5" fill="#b4532a"/><rect x="23" y="12" width="42" height="9" rx="1.5" fill="#cc6a38"/></pattern>
+                            <linearGradient id="hv" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e0f2fe"/><stop offset="1" stop-color="#60a5fa"/></linearGradient>
+                            <linearGradient id="hl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".25"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+                            <rect x="20" y="30" width="280" height="180" rx="6" fill="url(#hb)"/>
+                            <rect x="20" y="22" width="280" height="10" rx="3" fill="#a8a29e"/>
+                            <rect x="44" y="86" width="68" height="10" fill="#9ca3af"/>
+                            <rect x="50" y="96" width="56" height="114" fill="#92400e"/><rect x="56" y="104" width="44" height="40" fill="none" stroke="#78350f" stroke-width="2" opacity=".6"/><circle cx="96" cy="156" r="3" fill="#fde68a"/>
+                            <rect x="154" y="62" width="112" height="9" fill="#9ca3af"/>
+                            <rect x="160" y="71" width="100" height="70" fill="#e2e8f0"/><rect x="166" y="77" width="88" height="58" fill="url(#hv)"/>
+                            <path d="M176 135 L206 77 H216 L186 135 Z" fill="#fff" opacity=".35"/><rect x="208" y="77" width="4" height="58" fill="#cbd5e1"/>
+                            <rect x="156" y="141" width="108" height="5" rx="2" fill="#cbd5e1"/>
+                            <rect x="20" y="30" width="280" height="180" rx="6" fill="url(#hl)"/>
+                            <rect x="6" y="210" width="308" height="7" rx="3.5" fill="#78716c"/>
+                        </svg>
+                    </div>
+                </div>
+
+                <!-- Objetos flotantes, cada uno a otra profundidad -->
+                <div class="capa absolute -left-6 top-2" data-prof="0.55" data-mouse="1.6">
+                    <div class="flota" style="--d:7s">
+                        <svg viewBox="0 0 120 80" class="w-28 drop-shadow-[0_18px_20px_rgba(0,0,0,.45)]"><path d="M10 34 L64 14 L110 32 L56 54 Z" fill="#d97745"/><path d="M10 34 L56 54 V74 L10 54 Z" fill="#b4532a"/><path d="M56 54 L110 32 V52 L56 74 Z" fill="#9a4322"/>
+                        <g fill="#7c2d12" opacity=".55"><ellipse cx="40" cy="33" rx="7" ry="3"/><ellipse cx="60" cy="33" rx="7" ry="3"/><ellipse cx="80" cy="33" rx="7" ry="3"/></g></svg>
+                    </div>
+                </div>
+                <div class="capa absolute right-0 -top-4" data-prof="0.7" data-mouse="2">
+                    <div class="flota" style="--d:8s; --r:4deg">
+                        <svg viewBox="0 0 90 110" class="w-[84px] drop-shadow-[0_18px_20px_rgba(0,0,0,.45)]"><path d="M12 14 Q45 4 78 14 L82 96 Q45 106 8 96 Z" fill="#cbd5e1"/><path d="M12 14 Q45 4 78 14 L79 26 Q45 16 11 26 Z" fill="#94a3b8"/>
+                        <rect x="20" y="40" width="50" height="28" rx="4" fill="#4f46e5"/><text x="45" y="59" font-family="Inter" font-size="14" font-weight="800" fill="#fff" text-anchor="middle">25 kg</text><text x="45" y="84" font-family="Inter" font-size="9" font-weight="700" fill="#475569" text-anchor="middle">CEMENTO</text></svg>
+                    </div>
+                </div>
+                <div class="capa absolute left-[38%] -bottom-2" data-prof="0.9" data-mouse="2.6">
+                    <div class="flota" style="--d:6s; --r:-6deg">
+                        <svg viewBox="0 0 100 100" class="w-20 drop-shadow-[0_18px_20px_rgba(0,0,0,.45)]"><circle cx="46" cy="46" r="38" fill="#facc15"/><circle cx="46" cy="46" r="26" fill="#eab308"/><circle cx="46" cy="46" r="9" fill="#1f2937"/>
+                        <path d="M70 76 H98 V88 H70 Z" fill="#fde68a"/><g stroke="#1f2937" stroke-width="1.5"><path d="M76 76 v5 M82 76 v8 M88 76 v5 M94 76 v8"/></g></svg>
+                    </div>
+                </div>
+                <div class="capa absolute -left-4 bottom-16" data-prof="0.8" data-mouse="2.2">
+                    <div class="chip-vidrio flota" style="--d:7.5s">🧱 <b>472</b> ladrillos</div>
+                </div>
+                <div class="capa absolute right-2 bottom-24" data-prof="1" data-mouse="2.8">
+                    <div class="chip-vidrio flota" style="--d:6.5s; --r:3deg">📐 <b>7,44</b> m² netos</div>
+                </div>
+                <div class="capa absolute right-[30%] top-0" data-prof="0.65" data-mouse="1.8">
+                    <div class="chip-vidrio flota" style="--d:8.5s">🪨 <b>23</b> bolsas</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="capa no-print hidden md:flex absolute bottom-32 inset-x-0 justify-center" data-prof="-0.3" data-desvanecer="1">
+            <a href="#calculadora" class="flex flex-col items-center gap-2 text-xs text-slate-400 hover:text-white transition">
+                <span class="w-6 h-10 rounded-full border-2 border-current flex justify-center pt-2"><span class="w-1 h-2 rounded-full bg-current rueda"></span></span>
+                Bajá para calcular
+            </a>
+        </div>
+    </div>
+
+    <!-- Fundido hacia la página -->
+    <div class="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-b from-transparent to-slate-50 dark:to-slate-950 pointer-events-none z-[5]"></div>
+</header>
+
+<main id="calculadora" class="max-w-7xl mx-auto px-5 md:px-8 -mt-16 md:-mt-24 pb-16 relative z-10 scroll-mt-6">
+    {% include 'construccion/_obra_builder.html' %}
+
+    <div class="revelar grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_380px] gap-6 items-start">
+        <div class="space-y-5 min-w-0">
+            <section class="nx-card p-5 no-print">
+                <p class="text-sm font-bold text-slate-800 dark:text-white">¿Qué vas a construir?</p>
+                <p class="text-xs text-slate-500 mb-3">Sumá todas las partes que necesites. Podés duplicar una pared para cargar otra parecida.</p>
+                <div id="obra-botones" class="flex flex-wrap gap-2"></div>
+                <details class="mt-4 obra-avanzado">
+                    <summary class="cursor-pointer text-xs font-semibold text-slate-500 hover:text-indigo-600 inline-flex items-center gap-1.5"><span class="obra-flecha inline-block transition-transform">▸</span> Materiales de las mezclas (cemento, cal, arena, piedra)</summary>
+                    <div id="obra-basicos" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-3"></div>
+                </details>
+            </section>
+            <div id="obra-elementos" class="space-y-5"></div>
+            <div id="obra-vacio" class="hidden text-center py-16 rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-800 text-slate-400">
+                <div class="text-4xl mb-2">🏗️</div><p class="text-sm">Agregá una pared, una losa o un piso para empezar.</p>
+            </div>
+        </div>
+
+        <aside class="lg:sticky lg:top-4 space-y-4">
+            <section class="nx-card overflow-hidden">
+                <div class="nx-card-h"><h3>Lo que vas a necesitar</h3><span id="estado-calculo" class="text-xs text-slate-400"></span></div>
+                <div id="lista-materiales" class="divide-y divide-slate-100 dark:divide-slate-800 max-h-[55vh] overflow-y-auto"></div>
+                <div class="p-5 border-t border-slate-100 dark:border-slate-800 space-y-2 no-print">
+                    <button id="btn-pedir" disabled class="w-full py-3 rounded-xl text-white font-bold text-sm bg-gradient-to-br from-indigo-500 to-violet-600 shadow-lg shadow-indigo-500/25 hover:shadow-xl hover:-translate-y-px transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:translate-y-0">
+                        Pedir presupuesto sin compromiso
+                    </button>
+                    <button id="btn-informe" class="w-full py-2.5 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">📄 Descargar detalle en PDF</button>
+                </div>
+            </section>
+            <p class="text-[11px] leading-relaxed text-slate-400 px-1">Las cantidades son aproximadas e incluyen un margen de desperdicio. Consultá con tu profesional antes de comprar.</p>
+        </aside>
+    </div>
+</main>
+
+<footer class="border-t border-slate-200 dark:border-slate-800 py-8 text-center text-xs text-slate-400">
+    {{ comercio.nombre }}{% if comercio.direccion %} · {{ comercio.direccion }}{% endif %}{% if comercio.email %} · {{ comercio.email }}{% endif %}
+</footer>
+
+<!-- Pedido de presupuesto -->
+<div id="modal-pedido" class="fixed inset-0 z-50 items-center justify-center p-4">
+    <div class="absolute inset-0 bg-slate-950/50 backdrop-blur-sm" data-cerrar></div>
+    <div class="relative w-full max-w-md rounded-3xl bg-white dark:bg-slate-900 shadow-2xl ring-1 ring-slate-200 dark:ring-slate-800 p-6">
+        <button data-cerrar class="absolute top-4 right-4 w-8 h-8 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">✕</button>
+        <div id="pedido-form-wrap">
+            <h3 class="text-xl font-extrabold tracking-tight">Pedí tu presupuesto</h3>
+            <p class="text-sm text-slate-500 mt-1">Te enviamos precios y disponibilidad de estos materiales.</p>
+            <form id="pedido-form" class="mt-5 space-y-3" novalidate>
+                <input type="text" name="sitio_web" tabindex="-1" autocomplete="off" class="hidden" aria-hidden="true">
+                <label class="block"><span class="text-xs font-semibold text-slate-500">Nombre *</span><input name="nombre" required maxlength="120" class="obra-input mt-1"></label>
+                <div class="grid grid-cols-2 gap-3">
+                    <label class="block"><span class="text-xs font-semibold text-slate-500">Teléfono / WhatsApp</span><input name="telefono" maxlength="40" inputmode="tel" class="obra-input mt-1"></label>
+                    <label class="block"><span class="text-xs font-semibold text-slate-500">Email</span><input name="email" type="email" maxlength="254" class="obra-input mt-1"></label>
+                </div>
+                <label class="block"><span class="text-xs font-semibold text-slate-500">Comentarios</span><textarea name="mensaje" rows="3" maxlength="2000" class="obra-input mt-1" placeholder="Ej: dirección de entrega, cuándo lo necesitás…"></textarea></label>
+                <p id="pedido-error" class="hidden text-sm text-rose-600"></p>
+                <button class="w-full py-3 rounded-xl text-white font-bold bg-gradient-to-br from-indigo-500 to-violet-600 shadow-lg shadow-indigo-500/25 hover:shadow-xl transition">Enviar pedido</button>
+            </form>
+        </div>
+        <div id="pedido-ok" class="hidden text-center py-6">
+            <div class="mx-auto w-16 h-16 rounded-full bg-emerald-100 dark:bg-emerald-500/15 flex items-center justify-center text-3xl obra-pop">✓</div>
+            <h3 class="mt-4 text-xl font-extrabold">¡Pedido enviado!</h3>
+            <p id="pedido-ok-texto" class="text-sm text-slate-500 mt-1"></p>
+            <button data-cerrar class="mt-5 px-5 py-2.5 rounded-xl font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200">Listo</button>
+        </div>
+    </div>
+</div>
+
+{{ productos_json|json_script:"data-productos" }}
+{{ mezclas_json|json_script:"data-mezclas" }}
+<script>
+(function () {
+    const fmt = (n, d = 2) => new Intl.NumberFormat('es-AR', { maximumFractionDigits: d }).format(Number(n) || 0);
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const csrf = (document.cookie.match(/csrftoken=([^;]+)/) || [])[1] || "{{ csrf_token }}";
+    const estado = document.getElementById('estado-calculo');
+    const UNIDADES = { UN: ['unidad', 'unidades'], KG: ['kg', 'kg'], M: ['m', 'm'], M2: ['m²', 'm²'], M3: ['m³', 'm³'], L: ['litro', 'litros'], PACK: ['pack', 'packs'], BOL: ['bolsa', 'bolsas'], PAL: ['pallet', 'pallets'] };
+    const ICONOS = { LADRILLO: '🧱', CEMENTO: '🪨', CAL: '⚪', ARENA: '🏖️', PIEDRA: '🪨', HIERRO: '🔩', CERAMICO: '🔲', ADHESIVO: '🧴', PASTINA: '🧴', PINTURA: '🎨' };
+
+    const obra = NexoObra({
+        publico: true,
+        productos: JSON.parse(document.getElementById('data-productos').textContent),
+        mezclas: JSON.parse(document.getElementById('data-mezclas').textContent),
+        urlCalcular: "{% url 'calculadora_publica_calcular' %}",
+        csrf,
+        claveBorrador: 'nexo_calculadora_publica_v1',
+        raiz: { basicos: 'obra-basicos', botones: 'obra-botones', elementos: 'obra-elementos', vacio: 'obra-vacio' },
+        onCalculando: () => estado.textContent = 'Calculando…',
+        onError: e => estado.textContent = '⚠ ' + e.message,
+        onResultado: data => {
+            estado.textContent = '';
+            const lista = document.getElementById('lista-materiales');
+            lista.innerHTML = data.materiales.length ? data.materiales.map((m, i) => {
+                const par = UNIDADES[m.unidad_venta], unidad = par ? par[Number(m.unidades) === 1 ? 0 : 1] : (m.unidad_venta || '').toLowerCase();
+                const cant = m.unidades === null ? `${fmt(m.cantidad_necesaria)} ${m.unidad_base}` : `${fmt(m.unidades, m.fraccionable ? 2 : 0)} ${unidad}`;
+                return `<div class="fila-mat flex items-center gap-3 px-5 py-3" style="animation-delay:${i * 40}ms">
+                    <span class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center">${ICONOS[m.rol] || '📦'}</span>
+                    <div class="min-w-0 flex-1"><p class="text-sm font-semibold truncate">${esc(m.nombre)}</p>
+                        <p class="text-[11px] text-slate-400">${esc(m.rol_nombre)} · ${fmt(m.cantidad_necesaria, m.unidad_base === 'un' ? 0 : 2)} ${m.unidad_base}</p></div>
+                    <p class="text-base font-extrabold text-slate-900 dark:text-white whitespace-nowrap">${cant}</p></div>`;
+            }).join('') : `<p class="nx-vacio">Cargá las medidas para ver los materiales.</p>`;
+            document.getElementById('btn-pedir').disabled = !data.materiales.length;
+        },
+    });
+    obra.iniciar();
+
+    // ---------------- Informe PDF (sin precios) ----------------
+    document.getElementById('btn-informe').addEventListener('click', async e => {
+        const btn = e.currentTarget, texto = btn.innerHTML;
+        if (!obra.estado.elementos.length) return;
+        btn.disabled = true; btn.innerHTML = 'Generando…';
+        try {
+            const r = await fetch("{% url 'calculadora_publica_informe' %}", {
+                method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+                body: JSON.stringify({ proyecto: obra.estado }),
+            });
+            if (!r.ok) throw new Error((await r.json()).error || 'No se pudo generar el PDF.');
+            const url = URL.createObjectURL(await r.blob());
+            const a = Object.assign(document.createElement('a'), { href: url, download: 'materiales-de-mi-obra.pdf' });
+            document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 4000);
+        } catch (ex) { alert(ex.message); }
+        finally { btn.disabled = false; btn.innerHTML = texto; }
+    });
+
+    // ---------------- Pedido de presupuesto ----------------
+    const modal = document.getElementById('modal-pedido');
+    const abrir = () => { modal.classList.add('abierto'); setTimeout(() => modal.querySelector('[name=nombre]').focus(), 50); };
+    const cerrar = () => modal.classList.remove('abierto');
+    document.getElementById('btn-pedir').addEventListener('click', abrir);
+    modal.addEventListener('click', e => { if (e.target.closest('[data-cerrar]')) cerrar(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrar(); });
+
+    document.getElementById('pedido-form').addEventListener('submit', async e => {
+        e.preventDefault();
+        const f = e.target, err = document.getElementById('pedido-error'), btn = f.querySelector('button');
+        err.classList.add('hidden');
+        const datos = Object.fromEntries(new FormData(f).entries());
+        datos.proyecto = obra.estado;
+        btn.disabled = true; btn.textContent = 'Enviando…';
+        try {
+            const r = await fetch("{% url 'calculadora_publica_solicitar' %}", {
+                method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf }, body: JSON.stringify(datos),
+            });
+            const res = await r.json();
+            if (!r.ok) throw new Error(res.error || Object.values(res.errores || {}).join(' ') || 'No se pudo enviar.');
+            document.getElementById('pedido-form-wrap').classList.add('hidden');
+            document.getElementById('pedido-ok').classList.remove('hidden');
+            document.getElementById('pedido-ok-texto').textContent =
+                `Tu número de pedido es #${res.numero || ''}. Te vamos a contactar a la brevedad.`;
+        } catch (ex) {
+            err.textContent = ex.message; err.classList.remove('hidden');
+        } finally {
+            btn.disabled = false; btn.textContent = 'Enviar pedido';
+        }
+    });
+})();
+</script>
+
+<script>
+// =============================================================
+// PARALLAX: cada capa se mueve según su profundidad (data-prof)
+// con el scroll, y según data-mouse con el movimiento del mouse.
+// =============================================================
+(function () {
+    const reducido = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const hero = document.getElementById('hero');
+    const capas = [...hero.querySelectorAll('.capa')].map(el => ({
+        el, prof: parseFloat(el.dataset.prof || 0), mouse: parseFloat(el.dataset.mouse || 0), fade: !!el.dataset.desvanecer,
+    }));
+    const casa = document.getElementById('casa');
+    const conMouse = matchMedia('(hover: hover) and (pointer: fine)').matches;
+    let sy = 0, mx = 0, my = 0, tx = 0, ty = 0, pendiente = false;
+
+    function pintar() {
+        pendiente = false;
+        // suavizado del mouse (inercia)
+        tx += (mx - tx) * 0.08; ty += (my - ty) * 0.08;
+        const alto = hero.offsetHeight || 1;
+        const progreso = Math.min(sy / alto, 1);
+        for (const c of capas) {
+            const y = sy * c.prof + ty * c.mouse * 12;
+            const x = tx * c.mouse * 16;
+            c.el.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0)`;
+            if (c.fade) c.el.style.opacity = String(Math.max(1 - progreso * 1.6, 0));
+        }
+        if (casa) { casa.style.setProperty('--ry', (tx * 8).toFixed(2) + 'deg'); casa.style.setProperty('--rx', (-ty * 6).toFixed(2) + 'deg'); }
+        if (Math.abs(mx - tx) > 0.001 || Math.abs(my - ty) > 0.001) pedir();
+    }
+    function pedir() { if (!pendiente) { pendiente = true; requestAnimationFrame(pintar); } }
+
+    if (!reducido) {
+        addEventListener('scroll', () => { sy = Math.min(scrollY, hero.offsetHeight * 1.2); pedir(); }, { passive: true });
+        if (conMouse) {
+            hero.addEventListener('pointermove', e => {
+                const r = hero.getBoundingClientRect();
+                mx = (e.clientX - r.left) / r.width - 0.5;
+                my = (e.clientY - r.top) / r.height - 0.5;
+                pedir();
+            });
+            hero.addEventListener('pointerleave', () => { mx = 0; my = 0; pedir(); });
+        }
+        pedir();
+    }
+
+    // La calculadora aparece al acercarse
+    const revelar = document.querySelectorAll('.revelar');
+    if (reducido || !('IntersectionObserver' in window)) revelar.forEach(el => el.classList.add('visible'));
+    else {
+        const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('visible'); io.unobserve(e.target); } }), { threshold: 0.05 });
+        revelar.forEach(el => io.observe(el));
+    }
+})();
+</script>
+</body>
+</html>

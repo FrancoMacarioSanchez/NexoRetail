@@ -41,7 +41,19 @@ class ProductoForm(forms.ModelForm):
         # o lo dejamos para carga inicial. Aquí incluimos todo lo esencial.
         fields = ['sku', 'codigo_barras', 'nombre', 'costo', 'precio', 
                   'alicuota', 'categoria', 'subcategoria', 'unidad_medida', 
-                  'stock_actual', 'stock_critico', 'proveedores']
+                  'stock_actual', 'stock_critico', 'proveedores',
+                  # Datos técnicos (Previsualizador de obra)
+                  'rol_construccion', 'largo_cm', 'ancho_cm', 'alto_cm',
+                  'peso_kg', 'contenido_por_unidad', 'rendimiento_m2']
+
+    CAMPOS_OBRA = ('rol_construccion', 'largo_cm', 'ancho_cm', 'alto_cm',
+                   'peso_kg', 'contenido_por_unidad', 'rendimiento_m2')
+
+    def campos_generales(self):
+        return [f for f in self if f.name not in self.CAMPOS_OBRA]
+
+    def campos_obra(self):
+        return [f for f in self if f.name in self.CAMPOS_OBRA]
         
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

@@ -1,0 +1,8 @@
+<a href="{{ href }}" data-nav data-label="{{ label }}" {% if externo %}target="_blank" rel="noopener"{% endif %}
+   class="nx-link group relative flex items-center gap-3 px-3 py-2 rounded-xl text-[13.5px] font-medium text-slate-400 hover:text-white hover:bg-white/[.06] transition-all duration-200">
+    <svg class="w-[19px] h-[19px] shrink-0 transition-transform duration-200 group-hover:scale-110" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="{{ icono }}"/></svg>
+    <span class="nx-texto truncate">{{ label }}</span>
+    {% if badge %}<span class="nx-badge ml-auto min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center shadow-lg shadow-rose-500/30">{{ badge }}</span>{% endif %}
+    {% if externo %}<span class="nx-texto ml-auto text-[10px] text-slate-600 group-hover:text-slate-400">↗</span>{% endif %}
+    <span class="nx-tip">{{ label }}</span>
+</a>

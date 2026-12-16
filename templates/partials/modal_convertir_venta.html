@@ -6,9 +6,28 @@
         <h2 class="text-2xl font-extrabold text-gray-800 dark:text-white mb-2">Concretar Venta y Logística</h2>
         <p class="text-sm text-gray-500 dark:text-gray-400 mb-6">Presupuesto asociado: <strong>#{{ presupuesto.id|stringformat:"05d" }}</strong> (Subtotal productos: ${{ presupuesto.total }})</p>
 
-        <form method="POST" action="{% url 'presupuesto_convertir' presupuesto.id %}" class="space-y-6">
+        <form method="POST" action="{% url 'presupuesto_convertir' presupuesto.id %}" class="space-y-6" id="form-convertir-venta">
             {% csrf_token %}
             
+            <!-- ALERTAS DE VALIDACIÓN DEL MODELO -->
+            {% if form.non_field_errors %}
+            <div class="bg-red-50 dark:bg-red-900/30 border-l-4 border-red-500 p-4 rounded-lg">
+                <div class="flex">
+                    <div class="flex-shrink-0">
+                        <span class="text-red-500">⚠️</span>
+                    </div>
+                    <div class="ml-3">
+                        <h3 class="text-sm font-medium text-red-800 dark:text-red-200">No se pudo concretar la venta:</h3>
+                        <ul class="mt-1 text-sm text-red-700 dark:text-red-300 list-disc list-inside">
+                            {% for error in form.non_field_errors %}
+                                <li>{{ error }}</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+
             <!-- Bloque 1: Datos Generales y Cobro -->
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
@@ -35,7 +54,7 @@
 
             <hr class="border-gray-100 dark:border-gray-700">
 
-            <!-- Bloque 2: Logística y Envíos (Vinculado a tu modelo Envio) -->
+            <!-- Bloque 2: Logística y Envíos -->
             <div class="space-y-4 bg-gray-50 dark:bg-gray-900/50 p-5 rounded-xl border border-gray-100 dark:border-gray-700">
                 <div class="flex items-center gap-3">
                     {{ form.requiere_envio }}
@@ -81,4 +100,45 @@
         </form>
     </div>
 </div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    // 1. Cargamos el diccionario desde la vista
+    const mediosConfig = {{ medios_config_json|safe }};
+    
+    // 2. Ubicamos los selectores que renderiza Django
+    const selectMedioPago = document.getElementById('id_medio_pago');
+    const selectTipoFactura = document.getElementById('id_tipo_factura');
+    
+    function checkRemitoDisponibilidad() {
+        if (!selectMedioPago || !selectTipoFactura) return;
+        
+        const medioId = selectMedioPago.value;
+        const permiteRemito = medioId ? mediosConfig[medioId] : true; // Por defecto dejamos true si no seleccionó nada
+        const opcionRemito = selectTipoFactura.querySelector('option[value="X"]');
+        
+        if (opcionRemito) {
+            if (!permiteRemito) {
+                opcionRemito.disabled = true;
+                opcionRemito.classList.add('text-gray-300'); // Efecto visual
+                
+                // Si el usuario tenía "X" y cambió a Tarjeta, lo pasamos a "B" por defecto
+                if (selectTipoFactura.value === 'X') {
+                    selectTipoFactura.value = 'B';
+                    alert("El medio de pago seleccionado requiere facturación obligatoria. Se cambió automáticamente a Factura B.");
+                }
+            } else {
+                opcionRemito.disabled = false;
+                opcionRemito.classList.remove('text-gray-300');
+            }
+        }
+    }
+    
+    if (selectMedioPago) {
+        selectMedioPago.addEventListener('change', checkRemitoDisponibilidad);
+        // Disparar en la carga inicial por si ya viene con un valor preseleccionado
+        checkRemitoDisponibilidad();
+    }
+});
+</script>
 {% endblock %}

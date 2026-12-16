@@ -1,0 +1,74 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto space-y-6 pb-12">
+    <!-- Header -->
+    <div class="flex flex-col md:flex-row justify-between items-center gap-4 bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700">
+        <div>
+            <h2 class="text-2xl font-extrabold text-gray-800 dark:text-white">💳 Medios de Pago</h2>
+            <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">Gestioná los métodos de cobro habilitados para tu sucursal.</p>
+        </div>
+        <a href="{% url 'medio_pago_crear' %}" class="px-5 py-2.5 bg-accent hover:bg-blue-700 text-white font-bold rounded-xl shadow-md transition-colors flex items-center gap-2">
+            <span>+</span> Nuevo Medio de Pago
+        </a>
+    </div>
+
+    <!-- Tabla -->
+    <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left">
+                <thead class="bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700 text-xs uppercase text-gray-500 dark:text-gray-400">
+                    <tr>
+                        <th class="p-4 font-bold">Nombre</th>
+                        <th class="p-4 font-bold text-center">Código AFIP</th>
+                        <th class="p-4 font-bold text-center">Remito Interno (X)</th>
+                        <th class="p-4 font-bold text-center">Estado</th>
+                        <th class="p-4 font-bold text-right">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100 dark:divide-gray-700 text-sm">
+                    {% for medio in medios %}
+                    <tr class="hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors">
+                        <td class="p-4 font-bold text-gray-800 dark:text-gray-200">
+                            {{ medio.nombre }}
+                        </td>
+                        <td class="p-4 text-center text-gray-600 dark:text-gray-400 font-mono">
+                            {{ medio.codigo_afip|default:"-" }}
+                        </td>
+                        <td class="p-4 text-center">
+                            {% if medio.permite_comprobante_interno %}
+                                <span class="px-2.5 py-1 text-xs font-bold rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400">
+                                    Permitido
+                                </span>
+                            {% else %}
+                                <span class="px-2.5 py-1 text-xs font-bold rounded-full bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400">
+                                    Requiere Factura
+                                </span>
+                            {% endif %}
+                        </td>
+                        <td class="p-4 text-center">
+                            {% if medio.activo %}
+                                <span class="text-emerald-500 font-bold">Activo</span>
+                            {% else %}
+                                <span class="text-gray-400">Inactivo</span>
+                            {% endif %}
+                        </td>
+                        <td class="p-4 text-right">
+                            <a href="{% url 'medio_pago_editar' medio.id %}" class="text-accent hover:text-blue-700 font-bold transition-colors">
+                                Editar
+                            </a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="p-8 text-center text-gray-500">
+                            No hay medios de pago configurados.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

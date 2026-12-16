@@ -1,0 +1,48 @@
+{% load nx %}
+<div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+    <div class="nx-card xl:col-span-1"><div class="nx-card-h"><h3>Facturación por categoría</h3></div>
+        <div class="p-4 h-80">{% if d.categorias %}<canvas id="g-cat"></canvas>{% else %}<p class="nx-vacio">Sin ventas en el período.</p>{% endif %}</div></div>
+    <div class="xl:col-span-2 grid grid-cols-2 gap-4 content-start">
+        {% include 'informes/_kpi.html' with titulo='Facturado en productos' valor=d.facturado|pesos sub=d.filas|length|concat:' productos distintos' %}
+        {% include 'informes/_kpi.html' with titulo='Ganancia estimada' valor=d.ganancia|pesos sub='con el costo actual de cada producto' color='from-emerald-500/20 to-teal-500/5' %}
+        <div class="nx-card col-span-2 overflow-hidden">
+            <div class="nx-card-h"><h3>Con stock y sin ventas en el período</h3><span class="text-xs text-slate-400">ordenados por capital inmovilizado</span></div>
+            <div class="overflow-x-auto max-h-72"><table class="nx-tabla">
+                <thead><tr><th>Producto</th><th class="num">Stock</th><th class="num">Valor a costo</th></tr></thead>
+                <tbody>{% for p in d.sin_movimiento %}<tr><td>{{ p.nombre }}</td><td class="num">{{ p.stock_actual|numero:2 }} {{ p.unidad_medida }}</td><td class="num font-semibold">{{ p.valor|pesos }}</td></tr>
+                {% empty %}<tr><td colspan="3" class="nx-vacio">Todo lo que tiene stock se movió. 👏</td></tr>{% endfor %}</tbody>
+            </table></div>
+        </div>
+    </div>
+</div>
+
+<div class="nx-card overflow-hidden">
+    <div class="nx-card-h"><h3>Ranking de productos</h3><span class="text-xs text-slate-400">la ganancia usa el costo actual (estimada)</span></div>
+    <div class="overflow-x-auto max-h-[600px]">
+        <table class="nx-tabla">
+            <thead><tr><th>#</th><th>Producto</th><th>Categoría</th><th class="num">Cantidad</th><th class="num">Ventas</th><th class="num">Facturado</th><th class="num">Ganancia</th><th class="num">Margen</th></tr></thead>
+            <tbody>
+            {% for f in d.filas %}
+            <tr>
+                <td class="text-slate-400 font-semibold">{{ forloop.counter }}</td>
+                <td><span class="font-semibold">{{ f.nombre }}</span>{% if f.sku %}<span class="block text-[11px] text-slate-400">{{ f.sku }}</span>{% endif %}</td>
+                <td class="text-slate-500">{{ f.categoria }}</td>
+                <td class="num">{{ f.cantidad|numero:2 }} <span class="text-slate-400 text-xs">{{ f.unidad }}</span></td>
+                <td class="num">{{ f.ventas }}</td>
+                <td class="num font-bold">{{ f.facturado|pesos }}</td>
+                <td class="num {% if f.ganancia < 0 %}text-rose-600{% else %}text-emerald-600{% endif %}">{{ f.ganancia|pesos }}</td>
+                <td class="num">{% if f.margen is not None %}{{ f.margen|numero:1 }}%{% else %}—{% endif %}</td>
+            </tr>
+            {% empty %}<tr><td colspan="8" class="nx-vacio">Sin ventas en el período.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{{ d.categorias|json_script:"dato-cat" }}
+<script>
+nxListo(() => {
+    const c = JSON.parse(document.getElementById('dato-cat').textContent).slice(0, 10);
+    if (c.length) nxGrafico('g-cat', 'bar', { labels: c.map(x => x.nombre), datasets: [{ label: 'Facturado', data: c.map(x => x.total), backgroundColor: nxColores, borderRadius: 8, maxBarThickness: 26 }] }, { moneda: true, horizontal: true });
+});
+</script>
