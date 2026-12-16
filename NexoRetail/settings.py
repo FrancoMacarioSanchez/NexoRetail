@@ -19,8 +19,7 @@ SECRET_KEY = os.getenv('SECRET_KEY')
 
 # Jarvis: asistente común de los sistemas CoreX (servicio en el VPS). La clave de Gemini vive allá.
 JARVIS_URL = os.getenv('JARVIS_URL', 'http://127.0.0.1:8006')          # servidor a servidor
-JARVIS_API_KEY = os.getenv('JARVIS_API_KEY', 'clave-dev-nexo')
-JARVIS_PUBLIC_URL = os.getenv('JARVIS_PUBLIC_URL', '')                  # de dónde el navegador baja el avatar; vacío = sin avatar
+JARVIS_API_KEY = os.getenv('JARVIS_API_KEY', '')                        # vacío = sin Jarvis (ni avatar ni IA)
 
 # SECURITY WARNING: don't run with debug turned on in production!
 # Si DEBUG en el .env es "True", será verdadero, de lo contrario será False.

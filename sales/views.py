@@ -6,6 +6,7 @@ from datetime import datetime, date
 
 from django.conf import settings
 from core import jarvis
+from django.utils.html import escape
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
@@ -1909,13 +1910,13 @@ def chatbot_procesar_view(request):
                         )
 
                         items_agregados.append(
-                            f"{cant} x {producto_obj.nombre}"
+                            f"{cant} x {escape(producto_obj.nombre)}"
                         )
 
                     else:
 
                         errores.append(
-                            prod_nombre
+                            escape(prod_nombre)
                         )
 
                 presupuesto.total = (
@@ -1926,7 +1927,7 @@ def chatbot_procesar_view(request):
 
                 html_respuesta = (
                     f"¡Presupuesto creado para "
-                    f"<strong>{cliente_obj or 'Consumidor Final'}</strong>!"
+                    f"<strong>{escape(cliente_obj or 'Consumidor Final')}</strong>!"
                     f"<br><br>"
                 )
 
@@ -2001,7 +2002,7 @@ def chatbot_procesar_view(request):
 
                         html_respuesta += (
                             f"<li>"
-                            f"{producto_obj.nombre}: "
+                            f"{escape(producto_obj.nombre)}: "
                             f"<span class='{color}'>"
                             f"{stock} unidades"
                             f"</span>"
@@ -2014,7 +2015,7 @@ def chatbot_procesar_view(request):
                             f"<li>"
                             f"<span class='text-gray-400'>"
                             f"No encontré el producto "
-                            f"'{prod_data.get('nombre')}'"
+                            f"'{escape(prod_data.get('nombre'))}'"
                             f"</span>"
                             f"</li>"
                         )
@@ -2055,7 +2056,7 @@ def chatbot_procesar_view(request):
 
                         html_respuesta += (
                             f"<li>"
-                            f"{producto_obj.nombre}: "
+                            f"{escape(producto_obj.nombre)}: "
                             f"<strong>"
                             f"${precio:,.2f}"
                             f"</strong>"
@@ -2068,7 +2069,7 @@ def chatbot_procesar_view(request):
                             f"<li>"
                             f"<span class='text-gray-400'>"
                             f"No encontré el producto "
-                            f"'{prod_data.get('nombre')}'"
+                            f"'{escape(prod_data.get('nombre'))}'"
                             f"</span>"
                             f"</li>"
                         )

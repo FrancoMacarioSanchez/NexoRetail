@@ -4,7 +4,7 @@ from django.db import DatabaseError
 
 def nexo(request):
     """Datos que usa el layout en todas las pantallas internas."""
-    datos = {'nx_solicitudes_nuevas': 0, 'nx_rol': '', 'nx_jarvis_url': settings.JARVIS_PUBLIC_URL}
+    datos = {'nx_solicitudes_nuevas': 0, 'nx_rol': '', 'nx_jarvis': bool(settings.JARVIS_API_KEY)}
     usuario = getattr(request, 'user', None)
     if not usuario or not usuario.is_authenticated:
         return datos
