@@ -2082,17 +2082,16 @@ def chatbot_procesar_view(request):
 
             else:
 
-                html_respuesta = data.get(
-                    'respuesta_bot',
-                    "¡Hola! ¿En qué te puedo ayudar hoy con el sistema?"
-                )
+                html_respuesta = escape(data.get(
+                    'respuesta_bot'
+                ) or "¡Hola! ¿En qué te puedo ayudar hoy con el sistema?")
 
         except Exception as e:
 
             html_respuesta = (
                 f"<span class='text-rose-500'>"
                 f"Ocurrió un error procesando tu pedido: "
-                f"{str(e)}"
+                f"{escape(str(e))}"
                 f"</span>"
             )
 

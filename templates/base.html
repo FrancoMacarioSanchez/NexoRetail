@@ -360,7 +360,7 @@ function closeMobileSidebar() { nx.cerrarMenu(); }
 </script>
 
 {% if nx_jarvis and user.is_authenticated %}
-<script src="{% static 'jarvis/jarvis.js' %}" defer data-endpoint="{% url 'chatbot_procesar' %}"
+<script src="{% static 'jarvis/jarvis.js' %}" defer data-endpoint="{% url 'chatbot_procesar' %}" data-csrf="{{ csrf_token }}"
         data-saludo="¡Hola! Soy Jarvis. Pedime un presupuesto, consultá stock o precios."></script>
 {% endif %}
 </body>
