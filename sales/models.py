@@ -1,6 +1,7 @@
 from django.db import models
 from django.conf import settings
 from productos.models import Producto
+from django.core.exceptions import ValidationError
 
 class Cliente(models.Model):
     CONDICION_FISCAL_CHOICES = [
@@ -38,6 +39,9 @@ class Presupuesto(models.Model):
     iva_total_discriminado = models.JSONField(default=dict)
     total = models.DecimalField(max_digits=12, decimal_places=2, default=0.00)
 
+    # Obra armada en el Previsualizador (partes, aberturas, cálculo y precios del momento)
+    obra = models.JSONField(blank=True, null=True)
+
     def __str__(self):
         return f"Presupuesto #{self.id} - {self.cliente.nombre}"
 
@@ -61,7 +65,27 @@ class DetallePresupuesto(models.Model):
     def __str__(self):
         return f"{self.cantidad}x {self.producto.nombre}"
     
+class MedioPago(models.Model):
+    nombre = models.CharField(max_length=50, unique=True, help_text="Ej: Efectivo, Mercado Pago, Transferencia")
+    activo = models.BooleanField(default=True, help_text="Si está inactivo, no aparecerá para nuevas ventas")
+    
+    # La configuración clave que pediste
+    permite_comprobante_interno = models.BooleanField(
+        default=True, 
+        help_text="Si es False, obliga a que la venta sea Factura A, B o C (bloquea Remito X)"
+    )
+    
+    # Preparando el terreno para FacturAR
+    codigo_afip = models.CharField(
+        max_length=10, 
+        blank=True, 
+        null=True, 
+        help_text="Código de AFIP para comprobantes electrónicos (ej: 01 para Efectivo, 02 para Débito)"
+    )
 
+    def __str__(self):
+        estado = "Activo" if self.activo else "Inactivo"
+        return f"{self.nombre} ({estado})"
 
 class Venta(models.Model):
     TIPO_FACTURA_CHOICES = [
@@ -69,15 +93,6 @@ class Venta(models.Model):
         ('B', 'Factura B'),
         ('C', 'Factura C'),
         ('X', 'Remito / Comprobante Interno'),
-    ]
-
-    MEDIO_PAGO_CHOICES = [
-        ('EFECTIVO', 'Efectivo'),
-        ('TRANSFERENCIA', 'Transferencia Bancaria'),
-        ('TARJETA_CREDITO', 'Tarjeta de Crédito'),
-        ('TARJETA_DEBITO', 'Tarjeta de Débito'),
-        ('CHEQUE', 'Cheque'),
-        ('CTA_CTE', 'Cuenta Corriente'),
     ]
 
     ESTADO_PAGO_CHOICES = [
@@ -102,7 +117,7 @@ class Venta(models.Model):
     
     # Nuevos atributos operativos
     costo_envio = models.DecimalField(max_digits=10, decimal_places=2, default=0.00)
-    medio_pago = models.CharField(max_length=20, choices=MEDIO_PAGO_CHOICES, default='EFECTIVO')
+    medio_pago = models.ForeignKey(MedioPago, on_delete=models.PROTECT)
     estado_pago = models.CharField(max_length=15, choices=ESTADO_PAGO_CHOICES, default='SALDADA')
 
     # Datos de AFIP
@@ -113,6 +128,18 @@ class Venta(models.Model):
     # Total final de la venta (incluye productos + envío)
     totales = models.DecimalField(max_digits=12, decimal_places=2)
 
+    def clean(self):
+        # Validamos que no se intente hacer un Remito (X) con un medio de pago que exige facturación
+        if self.tipo_factura == 'X' and self.medio_pago and not self.medio_pago.permite_comprobante_interno:
+            raise ValidationError({
+                'tipo_factura': f'No podés emitir un Remito (X). El medio de pago "{self.medio_pago.nombre}" requiere facturación obligatoria.'
+            })
+        super().clean()
+    
+    def save(self, *args, **kwargs):
+        self.clean()
+        super().save(*args, **kwargs)
+        
     def __str__(self):
         return f"Venta {self.tipo_factura}-{self.punto_venta}-{self.id} [{self.get_estado_pago_display()}] (CAE: {self.cae or 'Pendiente'})"
     

@@ -1,0 +1,98 @@
+{% load nx %}
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    {% include 'informes/_kpi.html' with titulo='Facturado' valor=d.k.total|pesos delta=d.deltas.total sub='vs período anterior' color='from-indigo-500/20 to-violet-500/5' %}
+    {% include 'informes/_kpi.html' with titulo='Ventas' valor=d.k.n|numero delta=d.deltas.n sub='comprobantes' color='from-sky-500/20 to-cyan-500/5' %}
+    {% include 'informes/_kpi.html' with titulo='Ticket promedio' valor=d.k.ticket|pesos delta=d.deltas.ticket color='from-amber-500/20 to-orange-500/5' %}
+    {% include 'informes/_kpi.html' with titulo='Ganancia' valor=d.k.ganancia|pesos delta=d.deltas.ganancia sub=d.k.margen_txt color='from-emerald-500/20 to-teal-500/5' %}
+</div>
+
+<div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+    <div class="nx-card xl:col-span-2">
+        <div class="nx-card-h"><h3>Facturación {% if d.serie.por_mes %}mensual{% else %}diaria{% endif %}</h3>
+            <span class="text-xs text-slate-400">IVA del período: <b>{{ d.k.iva|pesos }}</b> · Envíos: <b>{{ d.k.envio|pesos }}</b></span></div>
+        <div class="p-4 h-80"><canvas id="g-serie"></canvas></div>
+    </div>
+    <div class="nx-card">
+        <div class="nx-card-h"><h3>Medios de pago</h3></div>
+        <div class="p-4 h-80">{% if d.medios %}<canvas id="g-medios"></canvas>{% else %}<p class="nx-vacio">Sin ventas en el período.</p>{% endif %}</div>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+    <a href="?s=clientes&p={{ periodo }}" class="nx-card p-5 hover:shadow-lg hover:-translate-y-0.5 transition-all">
+        <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Por cobrar</p>
+        <p class="mt-2 text-xl font-extrabold text-rose-600">{{ d.impagas_total|pesos }}</p>
+        <p class="text-xs text-slate-400 mt-1">{{ d.impagas_n }} venta{{ d.impagas_n|pluralize }} impaga{{ d.impagas_n|pluralize }} (total histórico)</p>
+    </a>
+    <a href="?s=presupuestos&p={{ periodo }}" class="nx-card p-5 hover:shadow-lg hover:-translate-y-0.5 transition-all">
+        <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Presupuestos</p>
+        <p class="mt-2 text-xl font-extrabold text-slate-900 dark:text-white">{{ d.pres_n }} <span class="text-sm font-semibold text-slate-400">· {{ d.pres_conv }} vendidos</span></p>
+        <div class="nx-barra mt-3"><span style="width: {{ d.pres_tasa|default:0 }}%"></span></div>
+        <p class="text-xs text-slate-400 mt-1.5">Conversión {{ d.pres_tasa|default_if_none:'—' }}%</p>
+    </a>
+    <a href="?s=inventario" class="nx-card p-5 hover:shadow-lg hover:-translate-y-0.5 transition-all">
+        <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Stock crítico</p>
+        <p class="mt-2 text-xl font-extrabold {% if d.stock_critico %}text-amber-600{% else %}text-emerald-600{% endif %}">{{ d.stock_critico }} producto{{ d.stock_critico|pluralize }}</p>
+        <p class="text-xs text-slate-400 mt-1">en o por debajo del mínimo</p>
+    </a>
+    <a href="{% url 'obra_solicitudes' %}" class="nx-card p-5 hover:shadow-lg hover:-translate-y-0.5 transition-all">
+        <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Solicitudes web</p>
+        <p class="mt-2 text-xl font-extrabold text-indigo-600">{{ d.solicitudes_nuevas }} nueva{{ d.solicitudes_nuevas|pluralize }}</p>
+        <p class="text-xs text-slate-400 mt-1">desde la calculadora pública</p>
+    </a>
+</div>
+
+<div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+    <div class="nx-card overflow-hidden">
+        <div class="nx-card-h"><h3>Productos más vendidos</h3><a href="?s=productos&p={{ periodo }}" class="text-xs font-semibold text-indigo-600 hover:underline">Ver todos →</a></div>
+        {% if d.top_productos %}
+        <div class="p-5 space-y-4">
+            {% with tope=d.top_productos.0.facturado %}
+            {% for f in d.top_productos %}
+            <div>
+                <div class="flex justify-between text-sm"><span class="font-semibold truncate pr-3">{{ f.nombre }}</span><span class="font-bold tabular-nums">{{ f.facturado|pesos }}</span></div>
+                <div class="nx-barra mt-1.5"><span style="width: {{ f.facturado|porcentaje_de:tope }}%; animation-delay: {{ forloop.counter0 }}00ms"></span></div>
+                <p class="text-[11px] text-slate-400 mt-1">{{ f.cantidad|numero:2 }} {{ f.unidad }} · {{ f.ventas }} venta{{ f.ventas|pluralize }}</p>
+            </div>
+            {% endfor %}
+            {% endwith %}
+        </div>
+        {% else %}<p class="nx-vacio">Sin ventas en el período.</p>{% endif %}
+    </div>
+    <div class="nx-card overflow-hidden">
+        <div class="nx-card-h"><h3>Mejores clientes</h3><a href="?s=clientes&p={{ periodo }}" class="text-xs font-semibold text-indigo-600 hover:underline">Ver todos →</a></div>
+        {% if d.top_clientes %}
+        <div class="p-5 space-y-4">
+            {% with tope=d.top_clientes.0.total %}
+            {% for f in d.top_clientes %}
+            <div>
+                <div class="flex justify-between text-sm"><span class="font-semibold truncate pr-3">{{ f.nombre }}</span><span class="font-bold tabular-nums">{{ f.total|pesos }}</span></div>
+                <div class="nx-barra mt-1.5"><span style="width: {{ f.total|porcentaje_de:tope }}%; animation-delay: {{ forloop.counter0 }}00ms; background: linear-gradient(90deg,#10b981,#06b6d4)"></span></div>
+                <p class="text-[11px] text-slate-400 mt-1">{{ f.n }} compra{{ f.n|pluralize }}{% if f.deuda %} · <span class="text-rose-500">debe {{ f.deuda|pesos }}</span>{% endif %}</p>
+            </div>
+            {% endfor %}
+            {% endwith %}
+        </div>
+        {% else %}<p class="nx-vacio">Sin ventas en el período.</p>{% endif %}
+    </div>
+</div>
+
+{{ d.serie|json_script:"dato-serie" }}
+{{ d.medios|json_script:"dato-medios" }}
+<script>
+nxListo(() => {
+    const s = JSON.parse(document.getElementById('dato-serie').textContent);
+    nxGrafico('g-serie', 'line', {
+        labels: s.labels,
+        datasets: [
+            { label: 'Facturado', data: s.total, borderColor: '#6366f1', backgroundColor: nxDegradado('g-serie', '#6366f1'), fill: true, tension: .35, borderWidth: 2.5, pointRadius: 0, pointHoverRadius: 5 },
+            { label: 'Ganancia', data: s.ganancia, borderColor: '#10b981', backgroundColor: 'transparent', tension: .35, borderWidth: 2, borderDash: [5, 4], pointRadius: 0, pointHoverRadius: 5 },
+        ],
+    }, { moneda: true, extra: { plugins: { legend: { display: true, position: 'top', align: 'end', labels: { usePointStyle: true, boxWidth: 8 } } } } });
+    const m = JSON.parse(document.getElementById('dato-medios').textContent);
+    if (m.length) nxGrafico('g-medios', 'doughnut', {
+        labels: m.map(x => x.nombre),
+        datasets: [{ data: m.map(x => x.total), backgroundColor: nxColores, borderWidth: 0, hoverOffset: 8, spacing: 2 }],
+    }, { extra: { cutout: '68%' } });
+});
+</script>

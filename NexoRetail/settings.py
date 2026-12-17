@@ -17,11 +17,13 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = os.getenv('SECRET_KEY')
 
-GEMINI_API_KEY = os.getenv('GEMINI_API_KEY')
+# Jarvis: asistente común de los sistemas CoreX (servicio en el VPS). La clave de Gemini vive allá.
+JARVIS_URL = os.getenv('JARVIS_URL', 'http://127.0.0.1:8006')          # servidor a servidor
+JARVIS_API_KEY = os.getenv('JARVIS_API_KEY', '')                        # vacío = sin Jarvis (ni avatar ni IA)
 
 # SECURITY WARNING: don't run with debug turned on in production!
 # Si DEBUG en el .env es "True", será verdadero, de lo contrario será False.
-DEBUG = True #os.getenv('DEBUG', 'False').lower() == 'true'
+DEBUG = os.getenv('DEBUG', 'False').lower() == 'true'
 
 ALLOWED_HOSTS = ['*']
 
@@ -36,21 +38,31 @@ TENANT_DOMAIN_MODEL = "customers.Domain"
 # Aplicaciones compartidas (globales)
 SHARED_APPS = [
     'django_tenants',
-    'customers',
+    'customers', # App para gestionar los inquilinos (corralones) y sus dominios
+    
     'django.contrib.contenttypes',
+    'django.contrib.auth',
+    'django.contrib.sessions',
+    'django.contrib.messages',
+    'django.contrib.staticfiles',
+    'django.contrib.admin',
+    'corex_agent',  # API del Hub de CoreX (/corex/v1/) y estado de cada corralón
 ]
 
+# Aplicaciones que se replican por cada tenant (tus módulos del SaaS)
 TENANT_APPS = [
     'django.contrib.contenttypes',
     'django.contrib.auth',
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.admin',
-    'django.contrib.staticfiles',
-
-    'productos',
-    'sales',
-    'core',
+    
+    # Tus apps del sistema mayorista de construcción:
+    'productos',  # Inventario, Proveedores, Compras
+    'sales',     # Ventas, Presupuestos, Clientes, Envíos
+    'core',      # Empleados, Permisos, Informes
+    'construccion',  # Previsualizador de obra y cálculo de materiales
+    'informes',      # Informes de gestión
 ]
 
 INSTALLED_APPS = list(SHARED_APPS) + [
@@ -74,9 +86,12 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'corex_agent.middleware.TenantSuspendidoMiddleware',  # corralones suspendidos desde el Hub
 ]
 
 ROOT_URLCONF = 'NexoRetail.urls'
+# Dominio público (sin corralón): API del Hub y redirección a la landing
+PUBLIC_SCHEMA_URLCONF = 'NexoRetail.urls_public'
 
 # Router necesario para django-tenants
 DATABASE_ROUTERS = (
@@ -94,6 +109,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'construccion.context_processors.nexo',
             ],
         },
     },
@@ -110,9 +126,11 @@ WSGI_APPLICATION = 'NexoRetail.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django_tenants.postgresql_backend',
-        'NAME': os.getenv('DB_NAME', 'corexit_retail'),
-        'USER': os.getenv('DB_USER', 'corexit'),
-        'PASSWORD': os.getenv('DB_PASSWORD'),
+        # Valores por defecto = docker-compose.yml (desarrollo local).
+        # En producción se pisan con DATABASE_URL o DB_* en el .env.
+        'NAME': os.getenv('DB_NAME', 'constructora_db'),
+        'USER': os.getenv('DB_USER', 'postgres'),
+        'PASSWORD': os.getenv('DB_PASSWORD', 'postgrespassword'),
         'HOST': os.getenv('DB_HOST', '127.0.0.1'),
         'PORT': os.getenv('DB_PORT', '5432'),
     }
@@ -162,13 +180,50 @@ USE_TZ = True
 # STATIC FILES
 # ==========================================
 
-STATIC_URL = 'static/'
+STATIC_URL = '/static/'
 
-# Directorio donde Render recolectará los archivos estáticos en producción
 STATIC_ROOT = BASE_DIR / 'staticfiles'
+
+STATICFILES_DIRS = [
+    BASE_DIR / 'static',
+]
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-LOGIN_URL = '/login/'
-LOGIN_REDIRECT_URL = '/'
-LOGOUT_REDIRECT_URL = '/login/'
+# ==========================================
+# LOGIN
+# ==========================================
+
+LOGIN_URL = 'login'
+LOGIN_REDIRECT_URL = 'dashboard'
+LOGOUT_REDIRECT_URL = 'login'
+
+
+# ==========================================
+# HUB DE COREX (ver customers/corex.py)
+# ==========================================
+
+COREX_SERVICIO = 'nexoretail'
+COREX_VERSION = '2.0'
+COREX_AGENT_TOKEN = os.getenv('COREX_AGENT_TOKEN', '')            # = "API token" del servicio en el Hub
+COREX_HUB_URL = os.getenv('COREX_HUB_URL', 'https://corexit.tech')
+COREX_HUB_INGEST_TOKEN = os.getenv('COREX_HUB_INGEST_TOKEN', '')  # lo muestra corex_setup en el Hub
+COREX_TENANT_NAME_FIELD = 'nombre'
+COREX_TENANT_FACTORY = 'customers.corex.crear_tenant'
+COREX_ADMIN_FACTORY = 'customers.corex.crear_admin'
+COREX_ON_ESTADO = 'customers.corex.al_cambiar_estado'
+COREX_METRICS_COLLECTOR = 'customers.corex.recolectar'
+
+# Los corralones viven en rtl<nombre>.corexit.tech (lo atiende Nginx)
+NEXO_TENANT_PREFIX = os.getenv('NEXO_TENANT_PREFIX', 'rtl')
+NEXO_TENANT_DOMAIN_BASE = os.getenv('NEXO_TENANT_DOMAIN_BASE', 'corexit.tech')
+NEXO_LANDING_URL = os.getenv('NEXO_LANDING_URL', 'https://corexit.tech/nexoretail/')
+
+# Email (invitación al administrador de cada corralón nuevo). Sin EMAIL_HOST
+# el link de invitación queda en la respuesta al Hub y no se manda mail.
+EMAIL_HOST = os.getenv('EMAIL_HOST', '')
+EMAIL_PORT = int(os.getenv('EMAIL_PORT', '587'))
+EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', '')
+EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
+EMAIL_USE_TLS = os.getenv('EMAIL_USE_TLS', 'True').lower() == 'true'
+DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'Nexo Retail <no-reply@corexit.tech>')

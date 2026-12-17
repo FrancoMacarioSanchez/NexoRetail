@@ -1,0 +1,47 @@
+{% load nx %}
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    {% include 'informes/_kpi.html' with titulo='Valor a costo' valor=d.valor_costo|pesos sub=d.n|concat:' productos' %}
+    {% include 'informes/_kpi.html' with titulo='Valor a precio de venta' valor=d.valor_venta|pesos color='from-sky-500/20 to-cyan-500/5' %}
+    {% include 'informes/_kpi.html' with titulo='Margen potencial' valor=d.margen_potencial|pesos sub='si se vende todo el stock' color='from-emerald-500/20 to-teal-500/5' %}
+    {% include 'informes/_kpi.html' with titulo='Sin stock' valor=d.sin_stock|concat:' productos' sub=d.criticos|length|concat:' en nivel crítico' color='from-rose-500/20 to-orange-500/5' %}
+</div>
+
+<div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+    <div class="nx-card overflow-hidden">
+        <div class="nx-card-h"><h3>Por categoría</h3></div>
+        <div class="overflow-x-auto max-h-[480px]"><table class="nx-tabla">
+            <thead><tr><th>Categoría</th><th class="num">Productos</th><th class="num">Críticos</th><th class="num">A costo</th><th class="num">A precio</th></tr></thead>
+            <tbody>{% for c in d.por_categoria %}
+            <tr><td class="font-semibold">{{ c.nombre }}</td><td class="num">{{ c.n }}</td>
+                <td class="num {% if c.criticos %}text-amber-600 font-semibold{% else %}text-slate-300{% endif %}">{{ c.criticos }}</td>
+                <td class="num">{{ c.costo|pesos }}</td><td class="num font-bold">{{ c.venta|pesos }}</td></tr>
+            {% empty %}<tr><td colspan="5" class="nx-vacio">Sin productos.</td></tr>{% endfor %}</tbody>
+        </table></div>
+    </div>
+    <div class="nx-card overflow-hidden">
+        <div class="nx-card-h"><h3>Stock crítico</h3><a href="{% url 'ingreso_stock' %}" class="text-xs font-semibold text-indigo-600 hover:underline">Ingresar stock →</a></div>
+        <div class="overflow-x-auto max-h-[480px]"><table class="nx-tabla">
+            <thead><tr><th>Producto</th><th class="num">Stock</th><th class="num">Mínimo</th><th class="num">Faltan</th></tr></thead>
+            <tbody>{% for p in d.criticos %}
+            <tr><td><span class="font-semibold">{{ p.nombre }}</span><span class="block text-[11px] text-slate-400">{{ p.categoria.nombre|default:'Sin categoría' }}</span></td>
+                <td class="num {% if p.stock_actual <= 0 %}text-rose-600 font-bold{% else %}text-amber-600{% endif %}">{{ p.stock_actual|numero:2 }} {{ p.unidad_medida }}</td>
+                <td class="num text-slate-500">{{ p.stock_critico|numero:2 }}</td>
+                <td class="num font-semibold">{{ p.faltante|numero:2 }}</td></tr>
+            {% empty %}<tr><td colspan="4" class="nx-vacio">Todo el stock está por encima del mínimo. ✅</td></tr>{% endfor %}</tbody>
+        </table></div>
+    </div>
+</div>
+
+<div class="nx-card overflow-hidden">
+    <div class="nx-card-h"><h3>📐 Productos de obra con datos incompletos</h3><span class="text-xs text-slate-400">el Previsualizador no puede convertirlos a unidades de venta</span></div>
+    {% if d.incompletos %}
+    <div class="divide-y divide-slate-100 dark:divide-slate-800">
+        {% for i in d.incompletos %}
+        <div class="px-5 py-3 flex items-center justify-between gap-3">
+            <div><p class="text-sm font-semibold">{{ i.p.nombre }}</p><p class="text-[11px] text-slate-400">{{ i.p.get_rol_construccion_display }} · falta {{ i.falta }}</p></div>
+            <a href="{% url 'inventario' %}?q={{ i.p.nombre|urlencode }}" class="text-xs font-semibold text-indigo-600 hover:underline shrink-0">Completar →</a>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}<p class="nx-vacio">Todos los productos de obra tienen sus datos completos. ✅</p>{% endif %}
+</div>

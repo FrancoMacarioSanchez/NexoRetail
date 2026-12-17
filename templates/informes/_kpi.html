@@ -1,0 +1,14 @@
+{% load nx %}
+<div class="group relative overflow-hidden rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 p-5 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300">
+    <div class="absolute -top-10 -right-10 w-28 h-28 rounded-full bg-gradient-to-br {{ color|default:'from-indigo-500/15 to-violet-500/5' }} transition-transform duration-500 group-hover:scale-125"></div>
+    <p class="relative text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{{ titulo }}</p>
+    <p class="relative mt-2 text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">{{ valor }}</p>
+    <div class="relative mt-1.5 flex items-center gap-2 text-xs">
+        {% if delta is not None and delta != '' %}
+            <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md font-bold {% if delta >= 0 %}bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400{% else %}bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400{% endif %}">
+                {% if delta >= 0 %}▲{% else %}▼{% endif %} {{ delta|abs|numero:1 }}%
+            </span>
+        {% endif %}
+        {% if sub %}<span class="text-slate-400">{{ sub }}</span>{% endif %}
+    </div>
+</div>

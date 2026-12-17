@@ -1,0 +1,55 @@
+{% load nx %}
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    {% include 'informes/_kpi.html' with titulo='Facturado' valor=d.k.total|pesos sub=d.k.n|numero|concat:' ventas' %}
+    {% include 'informes/_kpi.html' with titulo='Ticket promedio' valor=d.k.ticket|pesos color='from-amber-500/20 to-orange-500/5' %}
+    {% include 'informes/_kpi.html' with titulo='Ganancia' valor=d.k.ganancia|pesos sub=d.k.margen_txt color='from-emerald-500/20 to-teal-500/5' %}
+    {% include 'informes/_kpi.html' with titulo='IVA generado' valor=d.k.iva|pesos sub='incluido en los totales' color='from-sky-500/20 to-cyan-500/5' %}
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <div class="nx-card"><div class="nx-card-h"><h3>Por día de la semana</h3></div><div class="p-4 h-64"><canvas id="g-semana"></canvas></div></div>
+    <div class="nx-card"><div class="nx-card-h"><h3>Ventas por hora</h3></div><div class="p-4 h-64"><canvas id="g-horas"></canvas></div></div>
+    <div class="nx-card"><div class="nx-card-h"><h3>Estado de cobro</h3></div>
+        <div class="p-5 space-y-4">
+            {% for e in d.estados %}
+            <div class="flex items-center justify-between">
+                <span class="text-sm font-semibold">{{ e.nombre }}</span>
+                <span class="text-right"><b class="tabular-nums">{{ e.total|pesos }}</b><span class="block text-[11px] text-slate-400">{{ e.n }} venta{{ e.n|pluralize }}</span></span>
+            </div>
+            {% empty %}<p class="nx-vacio">Sin ventas.</p>{% endfor %}
+        </div>
+    </div>
+</div>
+
+<div class="nx-card overflow-hidden">
+    <div class="nx-card-h"><h3>Detalle de ventas</h3><span class="text-xs text-slate-400">{{ d.cantidad_total }} en el período{% if d.cantidad_total > 300 %} · mostrando 300 (exportá para ver todas){% endif %}</span></div>
+    <div class="overflow-x-auto max-h-[560px]">
+        <table class="nx-tabla">
+            <thead><tr><th>Fecha</th><th>Comprobante</th><th>Cliente</th><th>Vendedor</th><th>Medio</th><th>Estado</th><th class="num">Ganancia</th><th class="num">Total</th></tr></thead>
+            <tbody>
+            {% for v in d.ventas %}
+            <tr>
+                <td class="whitespace-nowrap text-slate-500">{{ v.fecha|date:'d/m/Y H:i' }}</td>
+                <td><a href="{% url 'venta_detalle' v.pk %}" class="font-semibold text-indigo-600 hover:underline">{{ v.tipo_factura }} {{ v.punto_venta }}-{{ v.pk|stringformat:'08d' }}</a></td>
+                <td class="max-w-[220px] truncate">{{ v.cliente|default:v.receptor }}</td>
+                <td class="text-slate-500">{{ v.vendedor.username|default:'—' }}</td>
+                <td class="text-slate-500">{{ v.medio_pago.nombre }}</td>
+                <td>{% if v.estado_pago == 'IMPAGA' %}<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-600 dark:bg-rose-500/10">Impaga</span>{% else %}<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10">Saldada</span>{% endif %}</td>
+                <td class="num text-emerald-600">{{ v.ganancia_total|pesos }}</td>
+                <td class="num font-bold">{{ v.totales|pesos:2 }}</td>
+            </tr>
+            {% empty %}<tr><td colspan="8" class="nx-vacio">Sin ventas en el período.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{{ d.semana|json_script:"dato-semana" }}{{ d.horas|json_script:"dato-horas" }}
+<script>
+nxListo(() => {
+    const s = JSON.parse(document.getElementById('dato-semana').textContent);
+    nxGrafico('g-semana', 'bar', { labels: s.labels, datasets: [{ label: 'Facturado', data: s.data, backgroundColor: '#6366f1', borderRadius: 8, maxBarThickness: 34 }] }, { moneda: true });
+    const h = JSON.parse(document.getElementById('dato-horas').textContent);
+    nxGrafico('g-horas', 'bar', { labels: h.labels, datasets: [{ label: 'Ventas', data: h.data, backgroundColor: '#a855f7', borderRadius: 6, maxBarThickness: 18 }] });
+});
+</script>

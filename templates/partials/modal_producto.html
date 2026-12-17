@@ -17,7 +17,7 @@
             <input type="hidden" name="continuar" id="id_continuar" value="false">
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {% for field in form %}
+                {% for field in form.campos_generales %}
                     <div class="flex flex-col">
                         <label class="text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1">{{ field.label }}</label>
                         {{ field }}
@@ -27,6 +27,33 @@
                     </div>
                 {% endfor %}
             </div>
+
+            <!-- Datos técnicos para el Previsualizador de obra -->
+            <details class="mt-6 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50/60 dark:bg-gray-900/40" {% if producto.rol_construccion %}open{% endif %}>
+                <summary class="cursor-pointer select-none px-4 py-3 text-sm font-bold text-gray-700 dark:text-gray-200 flex items-center gap-2">
+                    📐 Datos para obra
+                    <span class="text-xs font-normal text-gray-500 dark:text-gray-400">medidas, contenido y rendimiento para el Previsualizador</span>
+                </summary>
+                <div class="px-4 pb-4">
+                    <p id="obra-hint" class="text-xs text-gray-500 dark:text-gray-400 mb-3">
+                        Elegí el uso en obra y completá los datos que correspondan.
+                    </p>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        {% for field in form.campos_obra %}
+                            <div class="flex flex-col campo-obra" data-campo="{{ field.name }}">
+                                <label class="text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1">{{ field.label }}</label>
+                                {{ field }}
+                                {% if field.help_text %}
+                                    <span class="text-[11px] text-gray-400 mt-1 leading-snug">{{ field.help_text }}</span>
+                                {% endif %}
+                                {% if field.errors %}
+                                    <span class="text-xs text-red-500 mt-1">{{ field.errors.0 }}</span>
+                                {% endif %}
+                            </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </details>
 
             <div class="mt-6 flex justify-end gap-3 border-t border-gray-100 dark:border-gray-700 pt-4">
                 <div class="text-xs text-gray-500 flex items-center mr-auto">
@@ -50,6 +77,49 @@
 </div>
 
 <script>
+    // Resalta los campos técnicos que usa el Previsualizador según el rol elegido
+    (function () {
+        const CAMPOS_POR_ROL = {
+            LADRILLO: ['largo_cm', 'ancho_cm', 'alto_cm', 'peso_kg'],
+            CEMENTO: ['contenido_por_unidad', 'peso_kg'],
+            CAL: ['contenido_por_unidad', 'peso_kg'],
+            ARENA: ['contenido_por_unidad'],
+            PIEDRA: ['contenido_por_unidad'],
+            HIERRO: ['peso_kg', 'largo_cm'],
+            CERAMICO: ['rendimiento_m2', 'largo_cm', 'ancho_cm'],
+            ADHESIVO: ['rendimiento_m2', 'contenido_por_unidad'],
+            PASTINA: ['rendimiento_m2', 'contenido_por_unidad'],
+            PINTURA: ['rendimiento_m2', 'contenido_por_unidad'],
+        };
+        const HINTS = {
+            LADRILLO: 'Cargá largo × ancho × alto en cm (ej. hueco 33 × 12 × 18). Con eso se calculan ladrillos y mezcla por m².',
+            CEMENTO: 'Contenido = kg por bolsa (ej. 25 o 50). Si lo vendés por kg, dejalo vacío.',
+            CAL: 'Contenido = kg por bolsa (ej. 25). Si lo vendés por kg, dejalo vacío.',
+            ARENA: 'Contenido = m³ por unidad (ej. bolsón 1 m³, bolsa 0.03 m³). Si lo vendés por m³, dejalo vacío.',
+            PIEDRA: 'Contenido = m³ por unidad. Si lo vendés por m³, dejalo vacío.',
+            HIERRO: 'Peso = kg por barra (ej. Ø8 de 12 m ≈ 4.74 kg). Si lo vendés por kg, dejalo vacío.',
+            CERAMICO: 'Rendimiento = m² por caja. Si lo vendés por m², dejalo vacío.',
+            ADHESIVO: 'Rendimiento = m² que cubre una bolsa (ej. 30 kg ≈ 5 m²).',
+            PASTINA: 'Rendimiento = m² que cubre una bolsa.',
+            PINTURA: 'Rendimiento = m² que cubre una lata con una mano. Contenido = litros por lata.',
+        };
+        const select = document.querySelector('#producto-form [name="rol_construccion"]');
+        if (!select) return;
+        const actualizar = () => {
+            const rol = select.value;
+            const usados = CAMPOS_POR_ROL[rol] || [];
+            document.querySelectorAll('#producto-form .campo-obra').forEach(div => {
+                const campo = div.dataset.campo;
+                if (campo === 'rol_construccion') return;
+                div.style.opacity = (!rol || usados.includes(campo)) ? '1' : '0.45';
+            });
+            document.getElementById('obra-hint').textContent =
+                HINTS[rol] || 'Elegí el uso en obra y completá los datos que correspondan.';
+        };
+        select.addEventListener('change', actualizar);
+        actualizar();
+    })();
+
     // Foco automático en el primer campo de texto al abrir el modal
     setTimeout(() => {
         const firstInput = document.querySelector('#producto-form input[type="text"]');

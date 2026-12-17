@@ -1,0 +1,47 @@
+{% load nx %}
+<script>window.nxListo = fn => window.nxGrafico ? fn() : document.addEventListener('nx:graficos-listos', fn, { once: true });</script>
+{# Filtros + pestañas + contenido. Es lo que reemplaza HTMX al cambiar de sección o período. #}
+<div class="flex flex-col xl:flex-row xl:items-center gap-3 justify-between">
+    <div class="flex flex-wrap items-center gap-1.5 p-1 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 w-fit">
+        {% for clave, nombre in periodos %}
+        <a href="?s={{ seccion }}&p={{ clave }}" hx-get="?s={{ seccion }}&p={{ clave }}" hx-target="#informe-cuerpo" hx-push-url="true"
+           class="px-3 py-1.5 rounded-xl text-[13px] font-semibold transition-all {% if periodo == clave %}bg-indigo-600 text-white shadow-md shadow-indigo-500/25{% else %}text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800{% endif %}">{{ nombre }}</a>
+        {% endfor %}
+    </div>
+    <form hx-get="" hx-target="#informe-cuerpo" hx-push-url="true" class="flex flex-wrap items-center gap-2">
+        <input type="hidden" name="s" value="{{ seccion }}"><input type="hidden" name="p" value="custom">
+        <input type="date" name="desde" value="{{ desde|date:'Y-m-d' }}" class="px-3 py-2 rounded-xl text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+        <span class="text-slate-400 text-sm">a</span>
+        <input type="date" name="hasta" value="{{ hasta|date:'Y-m-d' }}" class="px-3 py-2 rounded-xl text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+        <button class="px-3.5 py-2 rounded-xl text-sm font-semibold bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:opacity-90">Aplicar</button>
+        {% if exportable %}
+        <a href="?s={{ seccion }}&p={{ periodo }}&desde={{ desde|date:'Y-m-d' }}&hasta={{ hasta|date:'Y-m-d' }}&export={{ seccion }}" download
+           class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:border-indigo-300 hover:text-indigo-600">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            Excel (CSV)
+        </a>
+        {% endif %}
+    </form>
+</div>
+
+<div class="flex items-center gap-1 overflow-x-auto border-b border-slate-200 dark:border-slate-800 -mx-1 px-1">
+    {% for clave, nombre in secciones %}
+    <a href="?s={{ clave }}&p={{ periodo }}{% if periodo == 'custom' %}&desde={{ desde|date:'Y-m-d' }}&hasta={{ hasta|date:'Y-m-d' }}{% endif %}"
+       hx-get="?s={{ clave }}&p={{ periodo }}{% if periodo == 'custom' %}&desde={{ desde|date:'Y-m-d' }}&hasta={{ hasta|date:'Y-m-d' }}{% endif %}"
+       hx-target="#informe-cuerpo" hx-push-url="true"
+       class="relative shrink-0 px-3.5 py-3 text-sm font-semibold transition-colors {% if seccion == clave %}text-indigo-600 dark:text-indigo-400{% else %}text-slate-500 hover:text-slate-900 dark:hover:text-white{% endif %}">
+        {{ nombre }}
+        {% if seccion == clave %}<span class="absolute left-2 right-2 -bottom-px h-0.5 rounded-full bg-gradient-to-r from-indigo-500 to-violet-500"></span>{% endif %}
+    </a>
+    {% endfor %}
+</div>
+
+<p class="text-xs text-slate-400 -mt-2">
+    {% if seccion == 'inventario' %}Estado actual del inventario.{% else %}Período: <b class="text-slate-600 dark:text-slate-300">{{ desde|date:'d/m/Y' }}</b> al <b class="text-slate-600 dark:text-slate-300">{{ hasta|date:'d/m/Y' }}</b> · {{ dias }} día{{ dias|pluralize }}{% endif %}
+</p>
+
+<div class="nx-seccion-informe space-y-6">
+    {% with plantilla='informes/_s_'|add:seccion|add:'.html' %}{% include plantilla %}{% endwith %}
+</div>
+
+<style>.nx-seccion-informe > * { animation: nxSubir .45s cubic-bezier(.2,.8,.2,1) both; } .nx-seccion-informe > *:nth-child(2){animation-delay:.05s} .nx-seccion-informe > *:nth-child(3){animation-delay:.1s} .nx-seccion-informe > *:nth-child(n+4){animation-delay:.15s}</style>

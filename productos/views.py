@@ -2,9 +2,9 @@ import json
 import uuid
 from decimal import Decimal
 
-import google.generativeai as genai
-
 from django.conf import settings
+from django.utils.html import escape
+from core import jarvis
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
@@ -426,53 +426,11 @@ def procesar_factura_ia(request):
     ):
         archivo = request.FILES['archivo_ia']
 
-        genai.configure(
-            api_key=settings.GEMINI_API_KEY
-        )
-
-        model = genai.GenerativeModel(
-            'gemini-flash-latest'
-        )
-
-        prompt = """
-        Analiza esta factura/remito.
-        Devuelve ÚNICAMENTE un array JSON válido:
-
-        [
-            {
-                "sku": "codigo o vacio",
-                "nombre_raw": "nombre",
-                "costo": 0.00,
-                "cantidad": 1
-            }
-        ]
-        """
-
         try:
-            response = model.generate_content(
-                [
-                    prompt,
-                    {
-                        "mime_type": archivo.content_type,
-                        "data": archivo.read()
-                    }
-                ],
-                generation_config={
-                    "response_mime_type": "application/json"
-                }
-            )
-
-            datos_ia = json.loads(
-                response.text
-            )
-
-        except Exception as e:
+            datos_ia = jarvis.interpretar('factura', request.user, archivo=archivo)
+        except jarvis.JarvisError as e:
             return HttpResponse(
-                f"""
-                <div class="p-3 bg-red-100 text-red-700 rounded-lg text-sm">
-                    Error IA: {str(e)}
-                </div>
-                """
+                f'<div class="p-3 bg-red-100 text-red-700 rounded-lg text-sm">Error IA: {escape(e)}</div>'
             )
 
         items_detectados = []
