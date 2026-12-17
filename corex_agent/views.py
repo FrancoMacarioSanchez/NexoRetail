@@ -21,6 +21,7 @@ from django_tenants.utils import (
 )
 
 from . import conf
+from . import db as corex_db
 from .models import EstadoTenant
 
 SCHEMA_RE = re.compile(r'^[a-z][a-z0-9_]{1,62}$')
@@ -236,3 +237,101 @@ def plan(request, datos, schema):
     with transaction.atomic():
         advertencias = _cambiar_plan(t, datos.get('plan'), datos.get('limites'))
     return JsonResponse({'ok': True, 'advertencias': advertencias} if advertencias else {'ok': True})
+
+
+# ------------------------------------------------------- inspección de la base (y edición controlada)
+# GET  db/<tabla>/                 filas            POST db/<tabla>/        crear fila
+# GET  db/<tabla>/<pk>/            una fila         POST db/<tabla>/<pk>/   editar (o borrar con accion=borrar)
+# Igual con el prefijo tenants/<schema>/. La escritura necesita COREX_DB_EDITABLE = True.
+def _db_apagada():
+    return None if corex_db.habilitado() else _error('La inspección de la base está apagada en este SaaS', 404)
+
+
+def _modelo(tabla, apps_):
+    return corex_db.buscar(tabla, corex_db.modelos(apps_))
+
+
+def _respuesta(cuerpo_status):
+    cuerpo, status = cuerpo_status
+    return JsonResponse(cuerpo, status=status)
+
+
+@api(['GET'])
+def db_general(request, datos):
+    """Tablas del schema public (apps compartidas: tenants, dominios, planes…)."""
+    err = _db_apagada()
+    if err:
+        return err
+    return JsonResponse({'alcance': 'general', 'editable': corex_db.escritura_habilitada(),
+                         'tablas': corex_db.resumen(corex_db.modelos(corex_db.apps_compartidas()))})
+
+
+@api(['GET', 'POST'])
+def db_general_tabla(request, datos, tabla):
+    err = _db_apagada()
+    if err:
+        return err
+    modelo = _modelo(tabla, corex_db.apps_compartidas())
+    if not modelo:
+        return _error('Tabla inexistente', 404)
+    if request.method == 'POST':
+        return _respuesta(corex_db.atender('POST', datos, modelo, modelo._default_manager.all()))
+    return JsonResponse(corex_db.filas(modelo, modelo._default_manager.all(), request.GET))
+
+
+@api(['GET', 'POST'])
+def db_general_fila(request, datos, tabla, pk):
+    err = _db_apagada()
+    if err:
+        return err
+    modelo = _modelo(tabla, corex_db.apps_compartidas())
+    if not modelo:
+        return _error('Tabla inexistente', 404)
+    return _respuesta(corex_db.atender(request.method, datos, modelo, modelo._default_manager.all(), pk=pk))
+
+
+@api(['GET'])
+def db_tenant(request, datos, schema):
+    """Tablas del schema del tenant."""
+    err = _db_apagada()
+    if err:
+        return err
+    t, err = _tenant_o_404(schema)
+    if err:
+        return err
+    with schema_context(schema):
+        tablas = corex_db.resumen(corex_db.modelos(corex_db.apps_de_tenant()))
+    return JsonResponse({'alcance': 'tenant', 'tenant': schema, 'editable': corex_db.escritura_habilitada(), 'tablas': tablas})
+
+
+@api(['GET', 'POST'])
+def db_tenant_tabla(request, datos, schema, tabla):
+    err = _db_apagada()
+    if err:
+        return err
+    t, err = _tenant_o_404(schema)
+    if err:
+        return err
+    modelo = _modelo(tabla, corex_db.apps_de_tenant())
+    if not modelo:
+        return _error('Tabla inexistente', 404)
+    with schema_context(schema):
+        if request.method == 'POST':
+            return _respuesta(corex_db.atender('POST', datos, modelo, modelo._default_manager.all()))
+        datos_tabla = corex_db.filas(modelo, modelo._default_manager.all(), request.GET)
+    return JsonResponse({**datos_tabla, 'tenant': schema})
+
+
+@api(['GET', 'POST'])
+def db_tenant_fila(request, datos, schema, tabla, pk):
+    err = _db_apagada()
+    if err:
+        return err
+    t, err = _tenant_o_404(schema)
+    if err:
+        return err
+    modelo = _modelo(tabla, corex_db.apps_de_tenant())
+    if not modelo:
+        return _error('Tabla inexistente', 404)
+    with schema_context(schema):
+        return _respuesta(corex_db.atender(request.method, datos, modelo, modelo._default_manager.all(), pk=pk))
