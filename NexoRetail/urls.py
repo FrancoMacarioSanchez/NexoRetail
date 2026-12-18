@@ -8,8 +8,10 @@ from sales.views import envios_pendientes_view,cambiar_estado_envio, vehiculos_v
 from django.contrib.auth.views import LoginView, LogoutView, PasswordResetConfirmView
 from construccion.urls import urlpatterns_publicas
 from informes.views import informes_view
+from core.salud import healthz
 
 urlpatterns = [
+    path('healthz/', healthz, name='healthz'),
     path('admin/', admin.site.urls),
     path('', dashboard_view, name='dashboard'),
     path('inventario/', inventario_view, name='inventario'),

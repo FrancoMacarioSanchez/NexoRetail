@@ -1,6 +1,6 @@
 """
-Django settings for NexoRetail project.
-Configurado para desarrollo local y producción en Render con Multi-Tenancy.
+Settings de Nexo Retail (CoreX). Multi-tenant con django-tenants: un schema por corralón.
+Todo lo sensible y lo que cambia por servidor sale del .env (ver deploy/env.ejemplo y DEPLOY.md).
 """
 
 import os
@@ -14,8 +14,8 @@ load_dotenv()
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.getenv('SECRET_KEY')
+def _lista(nombre, defecto=''):
+    return [x.strip() for x in os.getenv(nombre, defecto).split(',') if x.strip()]
 
 # Jarvis: asistente común de los sistemas CoreX (servicio en el VPS). La clave de Gemini vive allá.
 JARVIS_URL = os.getenv('JARVIS_URL', 'http://127.0.0.1:8006')          # servidor a servidor
@@ -23,9 +23,35 @@ JARVIS_API_KEY = os.getenv('JARVIS_API_KEY', '')                        # vacío
 
 # SECURITY WARNING: don't run with debug turned on in production!
 # Si DEBUG en el .env es "True", será verdadero, de lo contrario será False.
-DEBUG = os.getenv('DEBUG', 'False').lower() == 'true'
+DEBUG = os.getenv('DEBUG', 'False').lower() in ('true', '1')
 
-ALLOWED_HOSTS = ['*']
+SECRET_KEY = os.getenv('SECRET_KEY', '')
+if not SECRET_KEY:
+    if not DEBUG:
+        from django.core.exceptions import ImproperlyConfigured
+        raise ImproperlyConfigured('Falta SECRET_KEY en el .env (obligatoria con DEBUG apagado).')
+    SECRET_KEY = 'solo-desarrollo-no-usar-en-produccion'
+
+# Los corralones viven en rtl<nombre>.corexit.tech: con ".corexit.tech" alcanza para todos.
+ALLOWED_HOSTS = _lista('ALLOWED_HOSTS', '*' if DEBUG else '.corexit.tech,localhost,127.0.0.1')
+CSRF_TRUSTED_ORIGINS = _lista('CSRF_TRUSTED_ORIGINS', '' if DEBUG else 'https://*.corexit.tech')
+
+# Detrás de Nginx con https. Nginx ya redirige http → https; SECURE_SSL_REDIRECT=True solo si
+# Nginx manda X-Forwarded-Proto (si no, queda en bucle).
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+if not DEBUG:
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_SSL_REDIRECT = os.getenv('SECURE_SSL_REDIRECT', 'False').lower() in ('true', '1')
+    SECURE_REDIRECT_EXEMPT = [r'^healthz/$', r'^corex/v1/health/$']  # chequeos internos por http
+    SECURE_HSTS_SECONDS = int(os.getenv('SECURE_HSTS_SECONDS', '31536000'))
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    SECURE_REFERRER_POLICY = 'same-origin'
+SESSION_COOKIE_HTTPONLY = True
+X_FRAME_OPTIONS = 'DENY'
+# Nginx redirige a https (W008) y no pedimos preload de HSTS (W021).
+SILENCED_SYSTEM_CHECKS = ['security.W008', 'security.W021']
 
 
 # ==========================================
@@ -71,6 +97,20 @@ INSTALLED_APPS = list(SHARED_APPS) + [
 
 INSTALLED_APPS.append('rest_framework')
 INSTALLED_APPS.append('django.contrib.humanize')
+
+# La API interna (/api/...) es solo para usuarios logueados del corralón
+REST_FRAMEWORK = {
+    'DEFAULT_PERMISSION_CLASSES': ['rest_framework.permissions.IsAuthenticated'],
+    'DEFAULT_AUTHENTICATION_CLASSES': ['rest_framework.authentication.SessionAuthentication'],
+}
+
+# Caché compartida entre los workers de gunicorn (límite de solicitudes de la calculadora pública)
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.filebased.FileBasedCache',
+        'LOCATION': os.getenv('NEXO_CACHE_DIR', str(Path(__file__).resolve().parent.parent / '.cache')),
+    }
+}
 
 
 # ==========================================
@@ -119,7 +159,7 @@ WSGI_APPLICATION = 'NexoRetail.wsgi.application'
 
 
 # ==========================================
-# DATABASE (Conexión dinámica Local/Render)
+# DATABASE (DATABASE_URL o DB_* del .env)
 # ==========================================
 
 # Configuración base (Local con Docker)
@@ -136,14 +176,9 @@ DATABASES = {
     }
 }
 
-db_from_env = dj_database_url.config(
-    default=os.getenv('DATABASE_URL'),
-    engine='django_tenants.postgresql_backend',
-    conn_max_age=600
-)
-
-if db_from_env:
-    DATABASES['default'].update(db_from_env)
+if os.getenv('DATABASE_URL'):
+    DATABASES['default'].update(dj_database_url.parse(
+        os.environ['DATABASE_URL'], engine='django_tenants.postgresql_backend', conn_max_age=600))
 
 # ==========================================
 # PASSWORD VALIDATION
@@ -190,6 +225,16 @@ STATICFILES_DIRS = [
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
+# Logs a la consola: los toma journald (journalctl -u corexit-retail)
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {'simple': {'format': '%(asctime)s %(levelname)s %(name)s: %(message)s'}},
+    'handlers': {'console': {'class': 'logging.StreamHandler', 'formatter': 'simple'}},
+    'root': {'handlers': ['console'], 'level': os.getenv('LOG_LEVEL', 'INFO')},
+    'loggers': {'django.request': {'handlers': ['console'], 'level': 'ERROR', 'propagate': False}},
+}
+
 # ==========================================
 # LOGIN
 # ==========================================
@@ -227,3 +272,6 @@ EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', '')
 EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
 EMAIL_USE_TLS = os.getenv('EMAIL_USE_TLS', 'True').lower() == 'true'
 DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'Nexo Retail <no-reply@corexit.tech>')
+
+# Tests: corren dentro del schema de un corralón de prueba (ver NexoRetail/test_runner.py)
+TEST_RUNNER = 'NexoRetail.test_runner.NexoTestRunner'

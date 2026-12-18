@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+.env
+.env.*
+!deploy/env.ejemplo
+*.sqlite3
+.cache/
+staticfiles/
+media/
+venv/
+.venv/
+*.log
+.DS_Store
+.idea/
+.vscode/

@@ -1,5 +1,7 @@
 # Nexo Retail ⇄ CoreX Hub
 
+Deploy y variables: [DEPLOY.md](DEPLOY.md).
+
 Nexo Retail usa el agente del Hub (`corex_agent`, copiado de `sdk/corex_agent` del repo del Hub) y cumple el contrato `docs/API_SAAS.md`.
 
 ## Cómo funciona
@@ -51,5 +53,6 @@ python manage.py seed_planes_nexoretail             # plan «Corralón»; el pre
 Cron de Nexo Retail (opcional, complementa el pull del Hub):
 
 ```
+# Preferible: deploy/systemd/corexit-retail-metricas.timer (ver DEPLOY.md)
 15 * * * * cd /opt/corexit/retail/app && ../venv/bin/python manage.py corex_push_metricas --dias 2
 ```
