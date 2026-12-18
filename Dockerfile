@@ -1,22 +1,24 @@
+# Imagen para desarrollo o un despliegue con contenedores. En el VPS de CoreX se usa systemd (ver DEPLOY.md).
 FROM python:3.12-slim
 
-# Evita que Python escriba archivos .pyc y fuerza la salida por consola
-ENV PYTHONDONTWRITEBYTECODE 1
-ENV PYTHONUNBUFFERED 1
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
 
 WORKDIR /app
 
-# Instalar dependencias del sistema (necesarias para psycopg2)
 RUN apt-get update \
-    && apt-get install -y gcc libpq-dev \
+    && apt-get install -y --no-install-recommends gcc libpq-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# Instalar dependencias de Python
 COPY requirements.txt /app/
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . /app/
+RUN useradd --create-home nexo && chown -R nexo /app
+USER nexo
 
-# El comando para arrancar Gunicorn (servidor de producción)
-# Ejecuta las migraciones compartidas y luego enciende el servidor
-CMD python manage.py migrate_schemas --shared && python init_db.py && gunicorn NexoRetail.wsgi:application --bind 0.0.0.0:8000
+# Migraciones de todos los schemas, estáticos y gunicorn. El usuario administrador lo crea el Hub
+# (o a mano con "python manage.py createsuperuser"): no hay contraseñas de fábrica.
+CMD python manage.py migrate_schemas --noinput \
+    && python manage.py collectstatic --noinput \
+    && NEXO_BIND=0.0.0.0:8000 gunicorn NexoRetail.wsgi:application -c deploy/gunicorn.conf.py

@@ -222,8 +222,13 @@ def calcular_publico_view(request):
 
 
 def _ip(request):
-    reenviada = request.META.get('HTTP_X_FORWARDED_FOR', '')
-    return (reenviada.split(',')[0].strip() or request.META.get('REMOTE_ADDR')) or None
+    # Nginx pone X-Real-IP con la IP real. El primer valor de X-Forwarded-For lo puede inventar el
+    # cliente (y así saltarse el límite por IP); el último lo agrega Nginx.
+    real = request.META.get('HTTP_X_REAL_IP', '').strip()
+    if real:
+        return real
+    reenviada = [x.strip() for x in request.META.get('HTTP_X_FORWARDED_FOR', '').split(',') if x.strip()]
+    return (reenviada[-1] if reenviada else request.META.get('REMOTE_ADDR')) or None
 
 
 @require_POST

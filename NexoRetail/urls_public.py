@@ -7,12 +7,15 @@ from django.contrib import admin
 from django.http import HttpResponseRedirect
 from django.urls import include, path, re_path
 
+from core.salud import healthz
+
 
 def a_la_landing(request, *args, **kwargs):
     return HttpResponseRedirect(settings.NEXO_LANDING_URL)
 
 
 urlpatterns = [
+    path('healthz/', healthz),
     path('corex/v1/', include('corex_agent.urls')),
     path('admin/', admin.site.urls),
     re_path(r'^.*$', a_la_landing),
