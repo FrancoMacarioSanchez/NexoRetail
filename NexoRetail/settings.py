@@ -258,6 +258,7 @@ COREX_TENANT_FACTORY = 'customers.corex.crear_tenant'
 COREX_ADMIN_FACTORY = 'customers.corex.crear_admin'
 COREX_ON_ESTADO = 'customers.corex.al_cambiar_estado'
 COREX_METRICS_COLLECTOR = 'customers.corex.recolectar'
+COREX_SCHEMAS_DEMO = ['rtldemo']  # corralón de demostración (seed_demo): no se reporta al Hub
 
 # Los corralones viven en rtl<nombre>.corexit.tech (lo atiende Nginx)
 NEXO_TENANT_PREFIX = os.getenv('NEXO_TENANT_PREFIX', 'rtl')

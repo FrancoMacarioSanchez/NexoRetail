@@ -30,7 +30,9 @@ class Command(BaseCommand):
         hoy = date.today()
         fechas = [hoy - timedelta(days=i) for i in range(opts['dias'])]
         items = []
-        for t in get_tenant_model().objects.exclude(schema_name=get_public_schema_name()):
+        # COREX_SCHEMAS_DEMO: cuentas de demostración que no suman a las métricas reales del Hub.
+        excluidos = [get_public_schema_name(), *conf.get('COREX_SCHEMAS_DEMO', ())]
+        for t in get_tenant_model().objects.exclude(schema_name__in=excluidos):
             with schema_context(t.schema_name):
                 for f in fechas:
                     items.append({'tenant': t.schema_name, 'fecha': f.isoformat(), 'metricas': recolectar(f)})
