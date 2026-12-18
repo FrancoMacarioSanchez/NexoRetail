@@ -1,8 +1,10 @@
-{# Recursos y estilos comunes a todas las pantallas (sistema interno, POS, login y calculadora pública). #}
+{% load static %}{# Recursos y estilos comunes a todas las pantallas (sistema interno, POS, login y calculadora pública). #}
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="view-transition" content="same-origin">
 <meta name="theme-color" content="#4f46e5">
+<link rel="icon" type="image/png" href="{% static 'marca/favicon.png' %}">
+<link rel="apple-touch-icon" href="{% static 'marca/apple-touch-icon.png' %}">
 
 <script>
     // Tema antes de pintar (evita el parpadeo claro/oscuro)

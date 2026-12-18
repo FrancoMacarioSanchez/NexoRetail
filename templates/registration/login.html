@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+{% load static %}<!DOCTYPE html>
 <html lang="es">
 <head>
     {% include 'partials/_head.html' %}
@@ -23,7 +23,7 @@
         <div class="blob absolute -top-24 -left-24 w-96 h-96 rounded-full bg-indigo-500/30 blur-3xl"></div>
         <div class="blob absolute bottom-0 right-0 w-80 h-80 rounded-full bg-fuchsia-500/20 blur-3xl" style="animation-delay:-5s"></div>
         <div class="relative flex items-center gap-3">
-            <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-indigo-400 to-violet-600 flex items-center justify-center font-black text-lg shadow-lg shadow-indigo-500/40 ring-1 ring-white/20">N</div>
+            <img src="{% static 'marca/isotipo-oscuro.png' %}" alt="" width="44" height="44" class="w-11 h-11 shrink-0 object-contain">
             <p class="text-xl font-extrabold tracking-tight">NEXO<span class="text-indigo-300">Retail</span></p>
         </div>
         <div class="relative nx-entrada">
@@ -41,7 +41,7 @@
     <main class="flex items-center justify-center p-6">
         <div class="tarjeta w-full max-w-sm">
             <div class="lg:hidden flex items-center gap-3 mb-10">
-                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white flex items-center justify-center font-black">N</div>
+                <img src="{% static 'marca/isotipo.png' %}" alt="" width="40" height="40" class="w-10 h-10 shrink-0 object-contain">
                 <p class="text-lg font-extrabold">NEXO<span class="text-indigo-500">Retail</span></p>
             </div>
             <h2 class="text-3xl font-extrabold tracking-tight">Hola de nuevo 👋</h2>
