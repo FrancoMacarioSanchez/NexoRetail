@@ -1,0 +1,7 @@
+[Unit]
+Description=Backup diario de Nexo Retail (pg_dump de todos los corralones)
+
+[Service]
+Type=oneshot
+User=deploy
+ExecStart=/opt/corexit/retail/app/deploy/backup.sh

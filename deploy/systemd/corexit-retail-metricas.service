@@ -1,0 +1,9 @@
+[Unit]
+Description=Nexo Retail: empuja las métricas de los corralones al Hub
+
+[Service]
+Type=oneshot
+User=deploy
+WorkingDirectory=/opt/corexit/retail/app
+EnvironmentFile=/opt/corexit/retail/.env
+ExecStart=/opt/corexit/retail/venv/bin/python manage.py corex_push_metricas --dias 2
