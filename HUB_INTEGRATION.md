@@ -11,6 +11,7 @@ Nexo Retail usa el agente del Hub (`corex_agent`, copiado de `sdk/corex_agent` d
 | API que llama el Hub | `https://<dominio público>/corex/v1/` (schema `public`, `NexoRetail/urls_public.py`) |
 | Alta de corralón | `customers.corex.crear_tenant`: schema `rtl<nombre>`, dominio `rtl<nombre>.corexit.tech`, medios de pago básicos. Las mezclas de obra las carga la migración. |
 | Administrador | `customers.corex.crear_admin`: superusuario sin contraseña + link de un solo uso `/cuenta/definir/<uid>/<token>/`. Si hay SMTP se manda por mail; si no, el link vuelve al Hub en `link_invitacion`. |
+| Acceso del dueño | `customers/hub_api.py`: `POST tenants/<schema>/reenviar-invitacion/` y `.../blanquear-usuario/` (Panel dev → Tenants del Hub). Si el mail no sale, vuelven `link` y `detalle`. |
 | Suspensión | `corex_agent.middleware.TenantSuspendidoMiddleware` (pantalla 402) + `Client.activo` sincronizado. |
 | Métricas diarias | `customers.corex.recolectar` (ver claves abajo). Pull del Hub y/o push con `corex_push_metricas`. |
 | Resto del dominio público | Redirige a la landing `NEXO_LANDING_URL` (https://corexit.tech/nexoretail/). |
@@ -29,7 +30,8 @@ COREX_HUB_INGEST_TOKEN=<lo imprime corex_setup en el Hub>
 NEXO_TENANT_PREFIX=rtl
 NEXO_TENANT_DOMAIN_BASE=corexit.tech
 NEXO_LANDING_URL=https://corexit.tech/nexoretail/
-EMAIL_HOST=  EMAIL_PORT=587  EMAIL_HOST_USER=  EMAIL_HOST_PASSWORD=  DEFAULT_FROM_EMAIL=
+# Correo: sin esto las invitaciones no salen (probar con: python manage.py probar_email tu@mail.com)
+EMAIL_HOST=mail.corexit.tech  EMAIL_PORT=587  EMAIL_HOST_USER=  EMAIL_HOST_PASSWORD=  DEFAULT_FROM_EMAIL=
 ```
 
 ## Puesta en marcha

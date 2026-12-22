@@ -5,6 +5,7 @@ El Hub de CoreX llama a /corex/v1/ (en el dominio público) para crear,
 suspender y medir corralones. Acá se adapta ese contrato a los modelos
 de Nexo Retail. Configuración en settings.py (COREX_*).
 """
+import logging
 import re
 from datetime import datetime, time
 
@@ -17,6 +18,8 @@ from django.utils import timezone
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 from django_tenants.utils import schema_context
+
+logger = logging.getLogger(__name__)
 
 MEDIOS_DE_PAGO_INICIALES = [
     # (nombre, permite comprobante interno)
@@ -94,8 +97,57 @@ def crear_tenant(datos):
 
 
 # ---------------------------------------------------------------------
-# Administrador del corralón (COREX_ADMIN_FACTORY)
+# Administrador del corralón (COREX_ADMIN_FACTORY) e invitaciones
 # ---------------------------------------------------------------------
+
+# motivo: (asunto, primer párrafo, pedido)
+TEXTOS_INVITACION = {
+    'alta': ('Tu cuenta de Nexo Retail está lista',
+             'Ya creamos {corralon} en Nexo Retail.',
+             'Para entrar, definí tu contraseña en este link'),
+    'reenvio': ('Tu acceso a Nexo Retail',
+                'Te mandamos de nuevo el acceso a {corralon} en Nexo Retail.',
+                'Para entrar, definí tu contraseña en este link'),
+    'blanqueo': ('Elegí una contraseña nueva para Nexo Retail',
+                 'El equipo de CoreX blanqueó la contraseña de tu usuario en {corralon}. La anterior ya no sirve.',
+                 'Elegí tu contraseña nueva en este link'),
+}
+
+
+def _dominio_principal(tenant):
+    from .models import Domain
+    return Domain.objects.filter(tenant=tenant, is_primary=True).values_list('domain', flat=True).first()
+
+
+def enviar_invitacion(tenant, usuario, motivo='alta'):
+    """
+    Manda el link de un solo uso para definir la contraseña (motivo: clave de TEXTOS_INVITACION).
+    Se llama dentro del schema del corralón. Devuelve (enviado, link, error).
+    """
+    dominio = _dominio_principal(tenant)
+    if not dominio:
+        return False, '', 'El corralón no tiene un dominio principal.'
+    uid = urlsafe_base64_encode(force_bytes(usuario.pk))
+    link = f'https://{dominio}/cuenta/definir/{uid}/{default_token_generator.make_token(usuario)}/'
+    if not usuario.email:
+        return False, link, f'El usuario {usuario.username} no tiene email cargado.'
+    if not getattr(settings, 'EMAIL_HOST', ''):
+        return False, link, 'Falta configurar el correo de Nexo Retail (EMAIL_HOST en el .env).'
+    asunto, intro, pedido = TEXTOS_INVITACION[motivo]
+    try:
+        send_mail(
+            asunto,
+            f'Hola {usuario.first_name or usuario.username}:\n\n'
+            f'{intro.format(corralon=tenant.nombre)} {pedido} '
+            f'(vence en unos días y se puede usar una sola vez):\n\n{link}\n\nTu usuario es: {usuario.username}\n'
+            f'Después vas a ingresar en https://{dominio}/login/\n\nEquipo CoreX',
+            None, [usuario.email],
+        )
+    except Exception as e:  # noqa: BLE001 - el motivo queda en el log y el link vuelve al Hub
+        logger.warning('No se pudo enviar la invitación de %s: %s', tenant.schema_name, e)
+        return False, link, f'No se pudo enviar el email de invitación: {e}'
+    return True, link, ''
+
 
 def crear_admin(tenant, admin):
     """
@@ -104,10 +156,8 @@ def crear_admin(tenant, admin):
     """
     if not admin or not admin.get('username'):
         return {}
-    from .models import Domain
 
     User = get_user_model()
-    dominio = Domain.objects.filter(tenant=tenant, is_primary=True).values_list('domain', flat=True).first()
     with schema_context(tenant.schema_name):
         usuario, creado = User.objects.get_or_create(username=admin['username'][:150], defaults={
             'email': admin.get('email', ''), 'first_name': (admin.get('nombre') or '')[:150],
@@ -116,24 +166,13 @@ def crear_admin(tenant, admin):
         if creado:
             usuario.set_unusable_password()
             usuario.save()
-        uid = urlsafe_base64_encode(force_bytes(usuario.pk))
-        token = default_token_generator.make_token(usuario)
-    link = f'https://{dominio}/cuenta/definir/{uid}/{token}/' if dominio else ''
+        enviado, link, error = enviar_invitacion(tenant, usuario)
 
     extra = {'link_invitacion': link} if link else {}
-    if link and usuario.email and getattr(settings, 'EMAIL_HOST', ''):
-        try:
-            send_mail(
-                'Tu cuenta de Nexo Retail está lista',
-                f'Hola {usuario.first_name or usuario.username}:\n\n'
-                f'Ya creamos {tenant.nombre} en Nexo Retail. Para entrar, definí tu contraseña en este link '
-                f'(se puede usar una sola vez):\n\n{link}\n\nTu usuario es: {usuario.username}\n'
-                f'Después vas a ingresar en https://{dominio}/login/\n\nEquipo CoreX',
-                None, [usuario.email],
-            )
-            extra['invitacion_enviada'] = True
-        except Exception as e:  # noqa: BLE001 - el staff reenvía el link desde el Hub
-            extra['advertencias'] = [f'No se pudo enviar el email de invitación: {e}']
+    if enviado:
+        extra['invitacion_enviada'] = True
+    else:
+        extra['advertencias'] = [error]
     return extra
 
 
