@@ -265,14 +265,17 @@ NEXO_TENANT_PREFIX = os.getenv('NEXO_TENANT_PREFIX', 'rtl')
 NEXO_TENANT_DOMAIN_BASE = os.getenv('NEXO_TENANT_DOMAIN_BASE', 'corexit.tech')
 NEXO_LANDING_URL = os.getenv('NEXO_LANDING_URL', 'https://corexit.tech/nexoretail/')
 
-# Email (invitación al administrador de cada corralón nuevo). Sin EMAIL_HOST
-# el link de invitación queda en la respuesta al Hub y no se manda mail.
-EMAIL_HOST = os.getenv('EMAIL_HOST', '')
-EMAIL_PORT = int(os.getenv('EMAIL_PORT', '587'))
-EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', '')
-EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
-EMAIL_USE_TLS = os.getenv('EMAIL_USE_TLS', 'True').lower() == 'true'
-DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'Nexo Retail <no-reply@corexit.tech>')
+# Email (invitación al administrador de cada corralón). Sin EMAIL_HOST no se manda mail: el link vuelve
+# al Hub para pasarlo a mano. Probar con: python manage.py probar_email tu@mail.com
+from core.correo_config import configuracion as _correo  # noqa: E402
+
+
+def _env_bool(nombre, defecto=False):
+    valor = os.getenv(nombre, '').strip().lower()
+    return valor in ('1', 'true', 'yes', 'si', 'sí') if valor else defecto
+
+
+globals().update(_correo(os.getenv, _env_bool, 'Nexo Retail', 'no-responder@corexit.tech', 'core.correo_saliente'))
 
 # Tests: corren dentro del schema de un corralón de prueba (ver NexoRetail/test_runner.py)
 TEST_RUNNER = 'NexoRetail.test_runner.NexoTestRunner'

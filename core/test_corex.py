@@ -70,6 +70,7 @@ class AdminYEstadoTests(TestCase):
         self.assertFalse(u.has_usable_password())
         self.assertTrue(extra['link_invitacion'].startswith('https://rtlsur.corexit.tech/cuenta/definir/'))
         self.assertNotIn('invitacion_enviada', extra)
+        self.assertIn('EMAIL_HOST', extra['advertencias'][0])
 
     def test_manda_mail_si_hay_smtp(self):
         from django.core import mail
