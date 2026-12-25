@@ -18,7 +18,7 @@ Pedido de Franco: que Jarvis procese compras de materiales, haga presupuestos y 
 - Sin límites por rol, porque Nexo todavía no tiene roles.
 
 ## Pruebas
-- 142 tests de Nexo en verde; JarvisService, sus tests en verde.
+- 152 tests de Nexo y 30 de JarvisService en verde, ya con los cambios de seguridad de `Claude` integrados.
 - Recorridos en navegador (compu, celular, oscuro) con un **modelo simulado**: falta probar la lectura con Gemini real.
 
 ## Falta

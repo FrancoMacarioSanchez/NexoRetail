@@ -2,14 +2,26 @@ from django.shortcuts import render
 
 # Create your views here.
 from rest_framework import viewsets
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import SAFE_METHODS, IsAuthenticated
 from .models import Empleado
 from .serializers import EmpleadoSerializer
+
+class SoloAdministradorEdita(IsAuthenticated):
+    """Cualquier empleado ve la lista; altas, bajas y cambios de rol, solo un administrador."""
+    message = 'Solo un administrador puede modificar empleados.'
+
+    def has_permission(self, request, view):
+        if not super().has_permission(request, view):
+            return False
+        perfil = getattr(request.user, 'empleado_perfil', None)
+        return (request.method in SAFE_METHODS or request.user.is_superuser
+                or bool(perfil and perfil.activo and perfil.rol == 'ADMIN'))
+
 
 class EmpleadoViewSet(viewsets.ModelViewSet):
     queryset = Empleado.objects.all()
     serializer_class = EmpleadoSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [SoloAdministradorEdita]
     
 from django.shortcuts import render
 
