@@ -369,5 +369,11 @@ function closeMobileSidebar() { nx.cerrarMenu(); }
 <script src="{% static 'opiniones.js' %}" defer data-url="{% url 'opiniones' %}" data-csrf="{{ csrf_token }}" data-usuario="{{ request.user.pk }}"
         data-abajo="96" data-fondo="var(--op-fondo)" data-texto="var(--op-texto)" data-acento="#4f46e5" data-letra="Inter, system-ui, sans-serif"></script>
 {% endif %}
+{# Opiniones: más arriba que Jarvis #}
+<style>:root { --op-fondo: #fff; --op-texto: #0f172a; } .dark { --op-fondo: #1e293b; --op-texto: #f1f5f9; }</style>
+{% if user.is_authenticated %}
+<script src="{% static 'opiniones.js' %}" defer data-url="{% url 'opiniones' %}" data-csrf="{{ csrf_token }}" data-usuario="{{ request.user.pk }}"
+        data-abajo="96" data-fondo="var(--op-fondo)" data-texto="var(--op-texto)" data-acento="#4f46e5" data-letra="Inter, system-ui, sans-serif"></script>
+{% endif %}
 </body>
 </html>
