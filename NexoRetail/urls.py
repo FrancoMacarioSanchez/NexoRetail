@@ -9,11 +9,13 @@ from django.contrib.auth.views import LoginView, LogoutView, PasswordResetConfir
 from construccion.urls import urlpatterns_publicas
 from informes.views import informes_view
 from core.salud import healthz
+from corex_opiniones import opiniones
 
 urlpatterns = [
     path('healthz/', healthz, name='healthz'),
     path('admin/', admin.site.urls),
     path('', dashboard_view, name='dashboard'),
+    path('opiniones/', opiniones, name='opiniones'),
     path('inventario/', inventario_view, name='inventario'),
     path('inventario/crear', producto_crear_view, name='producto_crear' ),
     path('producto/editar/<int:pk>/', producto_crear_editar_view, name='producto_editar'),

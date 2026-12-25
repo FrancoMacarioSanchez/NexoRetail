@@ -216,3 +216,12 @@ def recolectar(fecha):
         'clientes': ClienteVenta.objects.count(),
         'usuarios': get_user_model().objects.filter(is_active=True).count(),
     }
+
+
+def opinante(request):
+    """COREX_OPINIONES_IDENTIDAD (corex_opiniones.py): quién opina. La cuenta demo no opina."""
+    u, t = request.user, request.tenant
+    if not u.is_authenticated or t.schema_name in ('public', *settings.COREX_SCHEMAS_DEMO):
+        return None
+    return {'usuario_id': u.pk, 'usuario': u.username, 'nombre': u.get_full_name(), 'rol': getattr(getattr(u, 'empleado_perfil', None), 'rol', ''),
+            'desde': u.date_joined, 'tenant': t.schema_name, 'tenant_nombre': t.nombre}
