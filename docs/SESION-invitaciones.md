@@ -18,7 +18,11 @@ Pedido de Franco: los mails de invitación de Nexo Retail no funcionan; corregir
   GestionAR, EntrenAR y el Hub.
 - `customers/test_invitaciones.py`. 62 tests OK y envío probado contra un SMTP local con STARTTLS y usuario.
 
+## Deploy (2026-12-21)
+- main 7baacbb en el VPS; backup previo `db-20261221-2109.dump`. Sin migraciones.
+- `.env` de Nexo Retail con `EMAIL_*` de la casilla de GestionAR; `probar_email` aceptado por el servidor.
+- Había archivos de root en `app/.git` que impedían `git fetch` como `deploy` (también desde Actualizaciones): se pasaron a `deploy`.
+
 ## Qué falta
-- Deploy (orden escrita de Franco). No hay migraciones.
-- En `/opt/corexit/retail/.env`: `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` (ver
-  `deploy/env.ejemplo`), reiniciar `corexit-retail` y correr `probar_email`. Sin eso los mails siguen sin salir.
+- Probar «Reenviar invitación» con un corralón cuya casilla se pueda revisar.
+- `corexit-retail-metricas` ya fallaba antes del deploy (revisar variables `COREX_*` del `.env`).
