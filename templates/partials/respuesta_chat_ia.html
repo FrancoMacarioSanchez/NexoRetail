@@ -34,7 +34,8 @@
                                     {% if item.match_exacto %}
                                         <input type="hidden" name="productos_data[]" value="EXISTENTE|{{ item.sku }}" class="data-hidden">
                                         <div class="font-bold text-sm text-green-700">✓ Encontrado</div>
-                                        <div class="font-bold text-sm">[{{ item.sku }}] {{ item.nombre_raw }}</div>
+                                        <div class="font-bold text-sm">[{{ item.sku }}] {{ item.producto }}</div>
+                                        <div class="text-xs text-gray-500">En la factura: {{ item.nombre_raw }}</div>
                                     {% else %}
                                         <!-- Producto no encontrado -->
                                         <input type="hidden" name="productos_data[]" class="data-hidden" value="EXISTENTE|">

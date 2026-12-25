@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django.db import models
 from django.conf import settings
 from productos.models import Producto
@@ -41,6 +43,10 @@ class Presupuesto(models.Model):
 
     # Obra armada en el Previsualizador (partes, aberturas, cálculo y precios del momento)
     obra = models.JSONField(blank=True, null=True)
+
+    @property
+    def subtotal_neto(self):
+        return sum((d.subtotal for d in self.detalles.all()), Decimal('0.00'))
 
     def __str__(self):
         return f"Presupuesto #{self.id} - {self.cliente.nombre}"

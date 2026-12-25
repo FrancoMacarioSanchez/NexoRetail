@@ -4,6 +4,7 @@ Todo lo sensible y lo que cambia por servidor sale del .env (ver deploy/env.ejem
 """
 
 import os
+import sys
 from pathlib import Path
 from dotenv import load_dotenv
 import dj_database_url
@@ -84,11 +85,13 @@ TENANT_APPS = [
     'django.contrib.admin',
     
     # Tus apps del sistema mayorista de construcción:
-    'productos',  # Inventario, Proveedores, Compras
+    'productos',  # Inventario, Proveedores
     'sales',     # Ventas, Presupuestos, Clientes, Envíos
     'core',      # Empleados, Permisos, Informes
     'construccion',  # Previsualizador de obra y cálculo de materiales
     'informes',      # Informes de gestión
+    'compras',       # Compras a proveedores, recepción y reposición
+    'asistente',     # Jarvis: lo que puede hacer en Nexo Retail
 ]
 
 INSTALLED_APPS = list(SHARED_APPS) + [
@@ -110,6 +113,16 @@ CACHES = {
         'BACKEND': 'django.core.cache.backends.filebased.FileBasedCache',
         'LOCATION': os.getenv('NEXO_CACHE_DIR', str(Path(__file__).resolve().parent.parent / '.cache')),
     }
+}
+
+# --- Límite de intentos de ingreso (core/limite_ingreso.py) ---
+AUTHENTICATION_BACKENDS = ['core.limite_ingreso.BackendConLimite', 'django.contrib.auth.backends.ModelBackend']
+INGRESOS_CABECERA_IP = 'HTTP_X_REAL_IP'   # la fija nginx (deploy/)
+# Compartida entre los workers de gunicorn; en los tests, en memoria
+CACHES['ingresos'] = {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache', 'LOCATION': 'ingresos'} if 'test' in sys.argv else {
+    'BACKEND': 'django.core.cache.backends.filebased.FileBasedCache',
+    'LOCATION': os.path.join(CACHES['default']['LOCATION'], 'ingresos'),
+    'OPTIONS': {'MAX_ENTRIES': 20000},
 }
 
 

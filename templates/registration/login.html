@@ -54,7 +54,7 @@
             {% endif %}
             {% if form.errors %}
             <div class="mt-6 rounded-xl border border-rose-200 bg-rose-50 dark:bg-rose-500/10 dark:border-rose-500/30 p-3 text-sm text-rose-700 dark:text-rose-300" style="animation: nxSubir .35s ease both">
-                <b>Datos incorrectos.</b> El usuario o la contraseña no son correctos.
+                {% with e=form.non_field_errors.as_data.0 %}{% if e.code == 'demasiados_intentos' %}{{ e.message }}{% else %}<b>Datos incorrectos.</b> El usuario o la contraseña no son correctos.{% endif %}{% endwith %}
             </div>
             {% endif %}
 

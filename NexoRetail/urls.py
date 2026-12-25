@@ -4,7 +4,7 @@ from core.views import dashboard_view
 from productos.views import ingreso_stock_view, procesar_factura_ia, guardar_ingreso_stock, crear_producto_ajax
 from productos.views import inventario_view, producto_crear_view, producto_crear_editar_view, proveedores_view,categorias_view,proveedor_detalle_view, proveedor_eliminar_view, categoria_eliminar_view,subcategoria_eliminar_view
 from sales.views import clientes_view, cliente_crear_editar_view, descargar_remito_pdf,  pos_presupuesto_view, presupuestos_view, api_detalle_cliente, api_buscar_productos, presupuesto_detalle_view, actualizar_precios_presupuesto, presupuesto_editar_view,presupuesto_convertir_view, ventas_view,venta_detalle_view, envio_crear_editar_view,cliente_detalle_view
-from sales.views import envios_pendientes_view,cambiar_estado_envio, vehiculos_view,choferes_view, informes_gerencia_view,descargar_factura_pdf,chatbot_procesar_view
+from sales.views import envios_pendientes_view,cambiar_estado_envio, vehiculos_view,choferes_view, informes_gerencia_view,descargar_factura_pdf
 from django.contrib.auth.views import LoginView, LogoutView, PasswordResetConfirmView
 from construccion.urls import urlpatterns_publicas
 from informes.views import informes_view
@@ -29,6 +29,8 @@ urlpatterns = [
     path('categorias/<int:pk>/eliminar/', categoria_eliminar_view, name='categoria_eliminar'),
     path('subcategorias/<int:pk>/eliminar/', subcategoria_eliminar_view, name='subcategoria_eliminar'),
     
+    path('compras/', include('compras.urls')),
+
     path('clientes/', clientes_view, name='clientes'),
     path('clientes/nuevo/', cliente_crear_editar_view, name='cliente_crear'),
     path('clientes/editar/<int:pk>/', cliente_crear_editar_view, name='cliente_editar'),
@@ -67,8 +69,8 @@ urlpatterns = [
     path('api/buscar-productos/', api_buscar_productos, name='api_buscar_productos'),
     
     
-    path('chatbot/procesar/', chatbot_procesar_view, name='chatbot_procesar'),
-    
+    # Jarvis
+    path('asistente/', include('asistente.urls')),
 
     path('stock/ingreso/', ingreso_stock_view, name='ingreso_stock'),
     path('stock/ingreso/ia/', procesar_factura_ia, name='procesar_factura_ia'),

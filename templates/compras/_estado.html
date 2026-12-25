@@ -1,0 +1,5 @@
+<span class="px-2 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap
+    {% if compra.estado == 'PEDIDA' %}bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300
+    {% elif compra.estado == 'PARCIAL' %}bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300
+    {% elif compra.estado == 'RECIBIDA' %}bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300
+    {% else %}bg-slate-100 text-slate-500 dark:bg-slate-800{% endif %}">{{ compra.get_estado_display }}</span>

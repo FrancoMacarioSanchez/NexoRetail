@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% load nx %}
+{% block title %}Qué reponer{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div>
+            <a href="{% url 'compras' %}" class="text-sm font-semibold text-slate-400 hover:text-indigo-600">← Compras</a>
+            <h2 class="text-2xl md:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white mt-1">Qué reponer</h2>
+            <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Productos en stock crítico que no vienen en camino. La cantidad alcanza para unas 3 semanas al ritmo de venta del último mes.</p>
+        </div>
+        {% if grupos %}<p class="text-sm text-slate-500">Total estimado <span class="block text-2xl font-extrabold text-slate-900 dark:text-white">{{ total|pesos }} <span class="text-sm font-normal text-slate-400">+ IVA</span></span></p>{% endif %}
+    </div>
+
+    {% for g in grupos %}
+    <section class="nx-card overflow-hidden">
+        <div class="nx-card-h">
+            <h3>{{ g.proveedor.nombre|default:'Sin proveedor asignado' }} <span class="font-normal text-slate-400">· {{ g.total|pesos }}</span></h3>
+            <a href="{% url 'compra_nueva' %}?reponer=1{% if g.proveedor %}&proveedor={{ g.proveedor.pk }}{% endif %}" class="px-4 py-2 rounded-xl text-sm font-bold text-white bg-gradient-to-br from-indigo-500 to-violet-600 shadow-md shadow-indigo-500/25 hover:shadow-lg transition whitespace-nowrap">Armar pedido</a>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="nx-tabla">
+                <thead><tr><th>Producto</th><th class="num">Quedan</th><th class="num">Crítico</th><th class="num">Vendido 30 días</th><th class="num">En camino</th><th class="num">Pedir</th></tr></thead>
+                <tbody>
+                {% for i in g.items %}
+                <tr><td><a href="{% url 'producto_editar' i.producto.pk %}" class="font-semibold hover:text-indigo-600">{{ i.producto.nombre }}</a></td>
+                    <td class="num font-bold text-rose-600 dark:text-rose-400">{{ i.producto.stock_actual|floatformat:'-2' }}</td>
+                    <td class="num text-slate-500">{{ i.producto.stock_critico|floatformat:'-2' }}</td>
+                    <td class="num text-slate-500">{{ i.vendido|floatformat:'-2' }}</td>
+                    <td class="num text-slate-500">{{ i.en_camino|floatformat:'-2' }}</td>
+                    <td class="num font-bold">{{ i.cantidad|floatformat:'-2' }}</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+    {% empty %}
+    <div class="nx-card p-12 text-center">
+        <p class="font-semibold text-slate-700 dark:text-slate-200">No hay nada urgente para reponer.</p>
+        <p class="text-sm text-slate-400 mt-1">Para que un producto aparezca acá, cargale su stock crítico en Inventario.</p>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}
