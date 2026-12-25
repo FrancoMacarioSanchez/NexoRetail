@@ -266,6 +266,8 @@ COREX_VERSION = '2.0'
 COREX_AGENT_TOKEN = os.getenv('COREX_AGENT_TOKEN', '')            # = "API token" del servicio en el Hub
 COREX_HUB_URL = os.getenv('COREX_HUB_URL', 'https://corexit.tech')
 COREX_HUB_INGEST_TOKEN = os.getenv('COREX_HUB_INGEST_TOKEN', '')  # lo muestra corex_setup en el Hub
+# Opiniones de los usuarios → Hub (corex_opiniones.py)
+COREX_OPINIONES_IDENTIDAD = 'customers.corex.opinante'
 COREX_TENANT_NAME_FIELD = 'nombre'
 COREX_TENANT_FACTORY = 'customers.corex.crear_tenant'
 COREX_ADMIN_FACTORY = 'customers.corex.crear_admin'
