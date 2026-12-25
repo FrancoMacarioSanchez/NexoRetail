@@ -4,6 +4,7 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.utils.html import escape
+from asistente.buscador import Buscador
 from core import jarvis
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -434,6 +435,7 @@ def procesar_factura_ia(request):
             )
 
         items_detectados = []
+        buscador = Buscador()
 
         productos_db = (
             Producto.objects
@@ -452,22 +454,9 @@ def procesar_factura_ia(request):
                 ''
             )
 
-            prod_db = (
-                Producto.objects
-                .filter(sku=sku)
-                .first()
-                if sku
-                else None
-            )
-
-            if not prod_db and nombre:
-                prod_db = (
-                    Producto.objects
-                    .filter(
-                        nombre__icontains=nombre
-                    )
-                    .first()
-                )
+            # Solo si no hay dudas de cuál es; si no, la persona lo elige de la lista.
+            encontrado = buscador.buscar(nombre, sku)
+            prod_db = encontrado.producto if encontrado.seguro and encontrado.producto.sku else None
 
             match_exacto = bool(prod_db)
 
@@ -480,6 +469,7 @@ def procesar_factura_ia(request):
                         else sku
                     ),
                     'nombre_raw': nombre,
+                    'producto': prod_db.nombre if prod_db else '',
                     'costo': item.get(
                         'costo',
                         0.0

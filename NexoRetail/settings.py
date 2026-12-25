@@ -84,11 +84,13 @@ TENANT_APPS = [
     'django.contrib.admin',
     
     # Tus apps del sistema mayorista de construcción:
-    'productos',  # Inventario, Proveedores, Compras
+    'productos',  # Inventario, Proveedores
     'sales',     # Ventas, Presupuestos, Clientes, Envíos
     'core',      # Empleados, Permisos, Informes
     'construccion',  # Previsualizador de obra y cálculo de materiales
     'informes',      # Informes de gestión
+    'compras',       # Compras a proveedores, recepción y reposición
+    'asistente',     # Jarvis: lo que puede hacer en Nexo Retail
 ]
 
 INSTALLED_APPS = list(SHARED_APPS) + [

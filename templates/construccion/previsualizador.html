@@ -114,6 +114,19 @@
         requestAnimationFrame(paso);
     }
 
+    // Obra que mandó Jarvis («Ver en el previsualizador»): si ya había una empezada, se pregunta antes de pisarla.
+    try {
+        const nueva = JSON.parse(sessionStorage.getItem('nexo_obra_import') || 'null');
+        sessionStorage.removeItem('nexo_obra_import');
+        if (nueva?.elementos?.length) {
+            const actual = JSON.parse(localStorage.getItem('nexo_obra_borrador_v1') || 'null');
+            const igual = actual && JSON.stringify(actual.elementos) === JSON.stringify(nueva.elementos);
+            if (igual || !actual?.elementos?.length || confirm('Ya tenés una obra empezada en el previsualizador. ¿La reemplazo por la que calculó Jarvis?')) {
+                localStorage.setItem('nexo_obra_borrador_v1', JSON.stringify(nueva));
+            }
+        }
+    } catch (e) { /* sin almacenamiento: se abre la obra que había */ }
+
     const obra = NexoObra({
         productos: JSON.parse(document.getElementById('data-productos').textContent),
         mezclas: JSON.parse(document.getElementById('data-mezclas').textContent),

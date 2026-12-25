@@ -1,0 +1,65 @@
+{% extends 'base.html' %}
+{% load nx %}
+{% block title %}Compras{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div>
+            <h2 class="text-2xl md:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">Compras</h2>
+            <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Pedidos a proveedores. El stock sube recién cuando marcás lo que llegó.</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+            <a href="{% url 'compras_reponer' %}" class="px-4 py-2 rounded-xl text-sm font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-300 hover:text-indigo-600">Qué reponer</a>
+            <a href="{% url 'ingreso_stock' %}" class="px-4 py-2 rounded-xl text-sm font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-300 hover:text-indigo-600">Ingreso sin pedido</a>
+            <a href="{% url 'compra_nueva' %}" class="px-4 py-2 rounded-xl text-sm font-bold text-white bg-gradient-to-br from-indigo-500 to-violet-600 shadow-md shadow-indigo-500/25 hover:shadow-lg transition">＋ Nueva compra</a>
+        </div>
+    </div>
+
+    <div class="flex flex-col lg:flex-row lg:items-center gap-3">
+        <div class="flex flex-wrap gap-1.5 p-1 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 w-fit">
+            <a href="?{% if query %}q={{ query|urlencode }}{% endif %}" class="px-3 py-1.5 rounded-xl text-[13px] font-semibold transition {% if not estado_actual %}bg-indigo-600 text-white shadow-md{% else %}text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %}">Todas <span class="opacity-70">{{ total }}</span></a>
+            {% for clave, nombre, n in estados %}
+            <a href="?estado={{ clave }}{% if query %}&q={{ query|urlencode }}{% endif %}" class="px-3 py-1.5 rounded-xl text-[13px] font-semibold transition {% if estado_actual == clave %}bg-indigo-600 text-white shadow-md{% else %}text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %}">{{ nombre }} <span class="opacity-70">{{ n }}</span></a>
+            {% endfor %}
+        </div>
+        <form class="lg:ml-auto lg:w-72">
+            {% if estado_actual %}<input type="hidden" name="estado" value="{{ estado_actual }}">{% endif %}
+            <input type="search" name="q" value="{{ query }}" placeholder="Proveedor, comprobante o número" aria-label="Buscar compras"
+                   class="w-full px-3 py-2 rounded-xl text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+        </form>
+    </div>
+
+    <div class="nx-card overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="nx-tabla">
+                <thead><tr><th>N.º</th><th>Proveedor</th><th>Fecha</th><th>Llega</th><th>Estado</th><th class="num">Productos</th><th class="num">Neto</th></tr></thead>
+                <tbody>
+                {% for compra in page_obj %}
+                <tr class="cursor-pointer" onclick="if (!event.target.closest('a')) location.href='{% url 'compra_detalle' compra.pk %}'">
+                    <td><a href="{% url 'compra_detalle' compra.pk %}" class="font-bold text-indigo-600 dark:text-indigo-300 hover:underline">#{{ compra.pk }}</a></td>
+                    <td class="font-semibold">{{ compra.nombre_proveedor }}{% if compra.comprobante %}<span class="block text-[11px] font-normal text-slate-400">{{ compra.comprobante }}</span>{% endif %}</td>
+                    <td class="text-slate-500 whitespace-nowrap">{{ compra.fecha|date:'d/m/Y' }}</td>
+                    <td class="text-slate-500 whitespace-nowrap">{% if compra.pendiente %}{{ compra.fecha_esperada|date:'d/m/Y'|default:'—' }}{% else %}—{% endif %}</td>
+                    <td>{% include 'compras/_estado.html' %}</td>
+                    <td class="num">{{ compra.renglones }}</td>
+                    <td class="num font-bold">{{ compra.neto|pesos }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7" class="nx-vacio">{% if query or estado_actual %}No hay compras con esas condiciones.{% else %}Todavía no hay compras. Cargá la primera con «Nueva compra» o pedísela a Jarvis.{% endif %}</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if page_obj.paginator.num_pages > 1 %}
+        <div class="flex items-center justify-between gap-3 px-5 py-3 border-t border-slate-100 dark:border-slate-800 text-sm text-slate-500">
+            <span>Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</span>
+            <span class="flex gap-2">
+                {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}&estado={{ estado_actual }}&q={{ query|urlencode }}" class="px-3 py-1.5 rounded-xl font-semibold border border-slate-200 dark:border-slate-800 hover:border-indigo-300">Anterior</a>{% endif %}
+                {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}&estado={{ estado_actual }}&q={{ query|urlencode }}" class="px-3 py-1.5 rounded-xl font-semibold border border-slate-200 dark:border-slate-800 hover:border-indigo-300">Siguiente</a>{% endif %}
+            </span>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

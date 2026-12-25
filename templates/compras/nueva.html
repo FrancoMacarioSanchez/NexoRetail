@@ -1,0 +1,132 @@
+{% extends 'base.html' %}
+{% block title %}Nueva compra{% endblock %}
+
+{% block content %}
+{{ lineas|json_script:'data-lineas' }}
+<div class="space-y-6">
+    <div>
+        <h2 class="text-2xl md:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">Nueva compra</h2>
+        <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Armá el pedido y mandáselo al proveedor. El stock no cambia hasta que llegue.</p>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
+        <div class="nx-card lg:col-span-2 overflow-visible">
+            <div class="nx-card-h"><h3>Productos</h3><span id="cuantos" class="text-xs text-slate-400"></span></div>
+            <div class="p-4 relative">
+                <input id="buscar" type="search" autocomplete="off" placeholder="Buscar por nombre, código o código de barras" aria-label="Buscar producto"
+                       class="w-full px-3 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                <div id="resultados" class="hidden absolute left-4 right-4 top-[60px] z-20 max-h-72 overflow-y-auto rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl"></div>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="nx-tabla">
+                    <thead><tr><th>Producto</th><th class="num">Cantidad</th><th class="num">Costo sin IVA</th><th class="num">Subtotal</th><th></th></tr></thead>
+                    <tbody id="lineas"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="nx-card p-5 space-y-4">
+            <label class="block"><span class="block text-xs font-bold text-slate-500 mb-1.5">Proveedor</span>
+                <select id="proveedor" class="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                    <option value="">Elegir…</option>
+                    {% for p in proveedores %}<option value="{{ p.pk }}" {% if proveedor.pk == p.pk %}selected{% endif %}>{{ p.nombre }}</option>{% endfor %}
+                </select></label>
+            <p class="text-xs -mt-2"><a href="{% url 'proveedores_list' %}" class="font-semibold text-indigo-600 dark:text-indigo-300 hover:underline">Agregar un proveedor</a></p>
+            <label class="block"><span class="block text-xs font-bold text-slate-500 mb-1.5">Para cuándo (opcional)</span>
+                <input id="fecha" type="date" class="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"></label>
+            <label class="block"><span class="block text-xs font-bold text-slate-500 mb-1.5">Notas para el proveedor (opcional)</span>
+                <textarea id="notas" rows="3" class="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"></textarea></label>
+            <div class="flex items-baseline justify-between pt-1"><span class="text-sm text-slate-500">Neto, sin IVA</span><span id="total" class="text-2xl font-extrabold text-slate-900 dark:text-white"></span></div>
+            <p id="error" role="alert" class="hidden text-sm font-semibold text-rose-600 dark:text-rose-400"></p>
+            <button id="guardar" type="button" class="w-full py-2.5 rounded-xl text-sm font-bold text-white bg-gradient-to-br from-indigo-500 to-violet-600 shadow-md shadow-indigo-500/25 hover:shadow-lg transition disabled:opacity-50">Registrar compra</button>
+        </div>
+    </div>
+</div>
+
+<script>
+(() => {
+    const $ = id => document.getElementById(id);
+    const pesos = n => '$ ' + n.toLocaleString('es-AR', { maximumFractionDigits: 0 });
+    const lineas = JSON.parse($('data-lineas').textContent);
+    let encontrados = [], espera, pedido = 0;
+
+    const texto = (etiqueta, clase, contenido) => Object.assign(document.createElement(etiqueta), { className: clase, textContent: contenido });
+    function dibujar() {
+        const cuerpo = $('lineas');
+        cuerpo.replaceChildren(...lineas.map((l, i) => {
+            const tr = document.createElement('tr');
+            const nombre = document.createElement('td');
+            nombre.append(texto('span', 'block font-semibold', l.nombre), texto('span', 'block text-[11px] text-slate-400', [l.sku, 'quedan ' + l.stock.toLocaleString('es-AR')].filter(Boolean).join(' · ')));
+            tr.append(nombre);
+            const subtotal = texto('td', 'num font-bold', pesos(l.cantidad * l.costo));
+            for (const [campo, rotulo] of [['cantidad', 'Cantidad'], ['costo', 'Costo']]) {
+                const td = Object.assign(document.createElement('td'), { className: 'num' });
+                const inp = Object.assign(document.createElement('input'), { type: 'number', min: 0, step: 'any', value: l[campo], className: 'w-28 px-2 py-1.5 rounded-lg text-sm text-right bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700' });
+                inp.setAttribute('aria-label', `${rotulo} de ${l.nombre}`);
+                inp.addEventListener('input', () => { l[campo] = Math.max(Number(inp.value) || 0, 0); subtotal.textContent = pesos(l.cantidad * l.costo); totales(); });
+                td.append(inp); tr.append(td);
+            }
+            const quitar = texto('button', 'text-slate-400 hover:text-rose-600 font-bold px-2 py-1', '✕');
+            quitar.type = 'button'; quitar.setAttribute('aria-label', 'Quitar ' + l.nombre);
+            quitar.addEventListener('click', () => { lineas.splice(i, 1); dibujar(); });
+            const td = document.createElement('td'); td.append(quitar);
+            tr.append(subtotal, td);
+            return tr;
+        }));
+        if (!lineas.length) cuerpo.innerHTML = '<tr><td colspan="5" class="nx-vacio">Buscá un producto para empezar.</td></tr>';
+        totales();
+    }
+    function totales() {
+        $('total').textContent = pesos(lineas.reduce((t, l) => t + l.cantidad * l.costo, 0));
+        $('cuantos').textContent = lineas.length ? `${lineas.length} ${lineas.length === 1 ? 'producto' : 'productos'}` : '';
+    }
+    function agregar(p) {
+        const ya = lineas.find(l => l.producto_id === p.producto_id);
+        if (ya) ya.cantidad += 1; else lineas.push({ ...p, cantidad: 1 });
+        $('buscar').value = ''; $('resultados').classList.add('hidden'); dibujar(); $('buscar').focus();
+    }
+    $('buscar').addEventListener('input', () => {
+        clearTimeout(espera);
+        const q = $('buscar').value.trim();
+        if (q.length < 2) { $('resultados').classList.add('hidden'); return; }
+        espera = setTimeout(async () => {
+            const n = ++pedido;
+            let datos;
+            try { datos = await (await fetch(`{% url 'compras_buscar_productos' %}?q=${encodeURIComponent(q)}`)).json(); } catch { return; }
+            if (n !== pedido) return;  // ya se escribió otra cosa
+            encontrados = datos.productos;
+            $('resultados').replaceChildren(...(encontrados.length ? encontrados.map(p => {
+                const b = texto('button', 'w-full text-left px-4 py-2.5 text-sm hover:bg-indigo-50 dark:hover:bg-slate-800', '');
+                b.type = 'button';
+                b.append(texto('span', 'block font-semibold', p.nombre), texto('span', 'block text-[11px] text-slate-400', `${pesos(p.costo)} · quedan ${p.stock.toLocaleString('es-AR')}`));
+                b.addEventListener('click', () => agregar(p));
+                return b;
+            }) : [texto('p', 'px-4 py-3 text-sm text-slate-400', 'No hay productos con ese nombre.')]));
+            $('resultados').classList.remove('hidden');
+        }, 200);
+    });
+    $('buscar').addEventListener('keydown', e => {
+        if (e.key === 'Enter' && encontrados.length && !$('resultados').classList.contains('hidden')) { e.preventDefault(); agregar(encontrados[0]); }
+        if (e.key === 'Escape') $('resultados').classList.add('hidden');
+    });
+    document.addEventListener('click', e => { if (!e.target.closest('#buscar, #resultados')) $('resultados').classList.add('hidden'); });
+
+    $('guardar').addEventListener('click', async () => {
+        const boton = $('guardar'), error = $('error');
+        const fallar = m => { error.textContent = m; error.classList.remove('hidden'); boton.disabled = false; };
+        error.classList.add('hidden'); boton.disabled = true;
+        try {
+            const r = await fetch('', {
+                method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+                body: JSON.stringify({ proveedor_id: Number($('proveedor').value) || 0, fecha_esperada: $('fecha').value, notas: $('notas').value,
+                    lineas: lineas.map(l => ({ producto_id: l.producto_id, cantidad: l.cantidad, costo: l.costo })) }),
+            });
+            const datos = await r.json();
+            if (!r.ok) return fallar(datos.error);
+            location.href = datos.url;
+        } catch { fallar('No se pudo guardar. Revisá la conexión y probá de nuevo.'); }
+    });
+    dibujar();
+})();
+</script>
+{% endblock %}

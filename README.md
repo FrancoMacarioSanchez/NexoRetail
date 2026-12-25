@@ -5,7 +5,8 @@ PostgreSQL por corralón (`rtl<nombre>.corexit.tech`), alta, cobro y suspensión
 
 Módulos: presupuestos y ventas (con factura ARCA vía FacturAR), clientes, stock, proveedores e ingreso de mercadería
 (lectura de facturas con Jarvis), envíos con vehículos y choferes, previsualizador de obra que calcula materiales,
-calculadora pública para clientes (sin precios), informes de gestión y Jarvis (asistente).
+calculadora pública para clientes (sin precios), compras a proveedores (pedidos, recepción y reposición), informes de gestión y Jarvis, el asistente que arma
+presupuestos y compras, calcula obras y lee facturas desde el chat.
 
 | Doc | Qué |
 |---|---|

@@ -1,0 +1,91 @@
+{% extends 'base.html' %}
+{% load nx %}
+{% block title %}Compra #{{ compra.pk }}{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div>
+            <a href="{% url 'compras' %}" class="text-sm font-semibold text-slate-400 hover:text-indigo-600">← Compras</a>
+            <div class="flex items-center gap-3 mt-1">
+                <h2 class="text-2xl md:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">Compra #{{ compra.pk }}</h2>
+                {% include 'compras/_estado.html' %}
+            </div>
+            <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
+                {% if compra.proveedor %}<a href="{% url 'proveedor_detalle' compra.proveedor.pk %}" class="font-semibold hover:text-indigo-600">{{ compra.nombre_proveedor }}</a>{% else %}{{ compra.nombre_proveedor }}{% endif %}
+                · {{ compra.fecha|date:'d/m/Y' }}{% if compra.creada_por %} · la cargó {{ compra.creada_por.get_full_name|default:compra.creada_por.username }}{% endif %}
+                {% if compra.pendiente and compra.fecha_esperada %} · se espera el {{ compra.fecha_esperada|date:'d/m/Y' }}{% endif %}</p>
+        </div>
+        {% if compra.pendiente %}
+        <div class="flex flex-wrap gap-2">
+            <button type="button" id="copiar" class="px-4 py-2 rounded-xl text-sm font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-300 hover:text-indigo-600">Copiar pedido</button>
+            <a href="{{ whatsapp }}" target="_blank" rel="noopener" class="px-4 py-2 rounded-xl text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition">Mandar por WhatsApp</a>
+        </div>
+        {% endif %}
+    </div>
+
+    <form method="post" action="{% url 'compra_recibir' compra.pk %}" class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start" id="recepcion">
+        {% csrf_token %}
+        <input type="hidden" name="version" value="{{ compra.version }}">
+        <div class="nx-card lg:col-span-2 overflow-hidden">
+            <div class="nx-card-h"><h3>Productos</h3><span class="text-sm font-bold text-slate-900 dark:text-white">{{ compra.total|pesos }} <span class="font-normal text-slate-400">+ IVA</span></span></div>
+            <div class="overflow-x-auto">
+                <table class="nx-tabla">
+                    <thead><tr><th>Producto</th><th class="num">Pedido</th><th class="num">Recibido</th>{% if compra.pendiente %}<th class="num">Llega ahora</th>{% endif %}<th class="num">Costo sin IVA</th>{% if not compra.pendiente %}<th class="num">Subtotal</th>{% endif %}</tr></thead>
+                    <tbody>
+                    {% for d in detalles %}
+                    <tr>
+                        <td><a href="{% url 'producto_editar' d.producto.pk %}" class="font-semibold hover:text-indigo-600">{{ d.producto.nombre }}</a>
+                            <span class="block text-[11px] text-slate-400">{% if d.producto.sku %}{{ d.producto.sku }} · {% endif %}{{ d.producto.get_unidad_medida_display }}</span></td>
+                        <td class="num">{{ d.cantidad|floatformat:'-2' }}</td>
+                        <td class="num {% if d.falta %}text-slate-400{% else %}font-bold text-emerald-600{% endif %}">{{ d.cantidad_recibida|floatformat:'-2' }}</td>
+                        {% if compra.pendiente %}
+                        <td class="num"><input type="number" name="cantidad_{{ d.pk }}" min="0" step="any" value="{{ d.falta|floatformat:'-2u' }}" aria-label="Cantidad que llegó de {{ d.producto.nombre }}"
+                                class="w-24 px-2 py-1.5 rounded-lg text-sm text-right bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"></td>
+                        <td class="num"><input type="number" name="costo_{{ d.pk }}" min="0" step="any" value="{{ d.costo_unitario|stringformat:'s' }}" aria-label="Costo de {{ d.producto.nombre }}"
+                                class="w-28 px-2 py-1.5 rounded-lg text-sm text-right bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"></td>
+                        {% else %}
+                        <td class="num">{{ d.costo_unitario|pesos:2 }}</td><td class="num font-bold">{{ d.subtotal|pesos }}</td>
+                        {% endif %}
+                    </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="space-y-5">
+            {% if compra.pendiente %}
+            <div class="nx-card p-5 space-y-4">
+                <div><h3 class="font-bold text-slate-900 dark:text-white">Llegó la mercadería</h3>
+                    <p class="text-sm text-slate-500 mt-1">Corregí las cantidades si vino distinto. Lo que falte queda pendiente.</p></div>
+                <label class="block"><span class="block text-xs font-bold text-slate-500 mb-1.5">Factura o remito</span>
+                    <input name="comprobante" maxlength="60" value="{% if not compra.recibida_el %}{{ compra.comprobante }}{% endif %}" class="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                    {% if compra.recibida_el and compra.comprobante %}<span class="block text-xs text-slate-500 mt-1.5">Entregas anteriores: {{ compra.comprobante }}</span>{% endif %}</label>
+                <label class="flex items-start gap-2.5 text-sm text-slate-600 dark:text-slate-300"><input type="checkbox" name="mantener_margen" value="1" class="mt-0.5 w-4 h-4 accent-indigo-600">
+                    <span>Si cambió el costo, ajustar el precio de venta para mantener el margen</span></label>
+                <button class="w-full py-2.5 rounded-xl text-sm font-bold text-white bg-gradient-to-br from-indigo-500 to-violet-600 shadow-md shadow-indigo-500/25 hover:shadow-lg transition disabled:opacity-50">Sumar al stock</button>
+            </div>
+            <button type="submit" form="cancelar" class="w-full py-2 rounded-xl text-sm font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10">
+                {% if compra.estado == 'PARCIAL' %}Cerrar: lo que falta no llega{% else %}Cancelar pedido{% endif %}</button>
+            {% else %}
+            <div class="nx-card p-5 text-sm space-y-2">
+                {% if compra.recibida_el %}<p class="flex justify-between gap-3"><span class="text-slate-500">Recibida</span><span class="font-semibold">{{ compra.recibida_el|date:'d/m/Y H:i' }}</span></p>{% endif %}
+                <p class="flex justify-between gap-3"><span class="text-slate-500">Factura o remito</span><span class="font-semibold">{{ compra.comprobante|default:'—' }}</span></p>
+            </div>
+            {% endif %}
+            {% if compra.notas %}<div class="nx-card p-5 text-sm"><p class="text-xs font-bold text-slate-500 mb-1">Notas</p><p class="whitespace-pre-line">{{ compra.notas }}</p></div>{% endif %}
+        </div>
+    </form>
+    {% if compra.pendiente %}<form method="post" action="{% url 'compra_cancelar' compra.pk %}" id="cancelar" onsubmit="return confirm('¿Cerrar esta compra? Lo que ya se recibió queda en el stock.')">{% csrf_token %}</form>{% endif %}
+</div>
+
+{{ pedido|json_script:'data-pedido' }}
+<script>
+document.getElementById('recepcion').addEventListener('submit', e => { const b = e.target.querySelector('button:not([form])'); if (b) b.disabled = true; });
+document.getElementById('copiar')?.addEventListener('click', async () => {
+    const texto = JSON.parse(document.getElementById('data-pedido').textContent);
+    try { await navigator.clipboard.writeText(texto); nx.toast('Pedido copiado.'); } catch { prompt('Copiá el pedido:', texto); }
+});
+</script>
+{% endblock %}

@@ -103,6 +103,7 @@
 
         <p class="nx-seccion px-3 pt-5 pb-1.5 text-[10px] font-bold uppercase tracking-[.18em] text-slate-600">Inventario</p>
         {% url 'inventario' as u %}{% include 'partials/_nav_item.html' with href=u label='Productos' icono='M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4' %}
+        {% url 'compras' as u %}{% include 'partials/_nav_item.html' with href=u label='Compras' icono='M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z' %}
         {% url 'ingreso_stock' as u %}{% include 'partials/_nav_item.html' with href=u label='Ingreso de stock' icono='M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4' %}
         {% url 'categorias_list' as u %}{% include 'partials/_nav_item.html' with href=u label='Categorías' icono='M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z' %}
         {% url 'proveedores_list' as u %}{% include 'partials/_nav_item.html' with href=u label='Proveedores' icono='M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4' %}
@@ -214,7 +215,7 @@
 <!-- ===================================================================
      TOASTS (mensajes de Django)
 ==================================================================== -->
-<div id="nx-toasts" class="fixed bottom-5 right-5 z-[300] flex flex-col gap-2 w-[min(380px,calc(100vw-2.5rem))]">
+<div id="nx-toasts" class="fixed bottom-24 right-5 z-[300] flex flex-col gap-2 w-[min(380px,calc(100vw-2.5rem))]">
     {% for message in messages %}
     <div class="nx-toast flex items-start gap-3 p-4 rounded-2xl shadow-xl ring-1 backdrop-blur-xl
                 {% if message.tags == 'error' %}bg-rose-50/95 ring-rose-200 text-rose-800 dark:bg-rose-950/90 dark:ring-rose-900 dark:text-rose-200
@@ -358,8 +359,9 @@ function closeMobileSidebar() { nx.cerrarMenu(); }
 </script>
 
 {% if nx_jarvis and user.is_authenticated %}
-<script src="{% static 'jarvis/jarvis.js' %}" defer data-endpoint="{% url 'chatbot_procesar' %}" data-csrf="{{ csrf_token }}"
-        data-saludo="¡Hola! Soy Jarvis. Pedime un presupuesto, consultá stock o precios."></script>
+<script src="{% static 'jarvis/jarvis.js' %}" defer data-formato="json" data-csrf="{{ csrf_token }}" data-endpoint="{% url 'jarvis_mensaje' %}"
+        data-estado="{% url 'jarvis_estado' %}" data-confirmar="{% url 'jarvis_confirmar' %}" data-descartar="{% url 'jarvis_descartar' %}"
+        data-limpiar="{% url 'jarvis_limpiar' %}" data-productos="{% url 'jarvis_productos' %}"></script>
 {% endif %}
 </body>
 </html>
