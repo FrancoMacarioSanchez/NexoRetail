@@ -6,6 +6,7 @@ from datetime import datetime, date
 
 from django.conf import settings
 from core import jarvis
+from core.json_script import json_para_script
 from django.utils.html import escape
 from django.contrib import messages
 from django.contrib.auth import get_user_model
@@ -795,7 +796,7 @@ def presupuesto_editar_view(
     context = {
         'presupuesto': presupuesto,
         'clientes': clientes,
-        'detalles_iniciales': json.dumps(
+        'detalles_iniciales': json_para_script(
             detalles_iniciales
         ),
         'es_edicion': True
@@ -948,7 +949,7 @@ def presupuesto_convertir_view(request, pk):
         {
             'form': form,
             'presupuesto': presupuesto,
-            'medios_config_json': json.dumps(medios_pago_config)
+            'medios_config_json': json_para_script(medios_pago_config)
         }
     )
 
