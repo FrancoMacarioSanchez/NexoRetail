@@ -101,7 +101,7 @@ def periodo_anterior(desde, hasta):
 
 
 def _ventas(desde, hasta):
-    return Venta.objects.filter(fecha__date__gte=desde, fecha__date__lte=hasta)
+    return Venta.vigentes.filter(fecha__date__gte=desde, fecha__date__lte=hasta)
 
 
 def _iva(qs):
@@ -166,7 +166,7 @@ def _detalle_productos(desde, hasta):
     costo = ExpressionWrapper(F('cantidad') * F('producto__costo'), output_field=MONEDA)
     return (
         DetalleVenta.objects
-        .filter(venta__fecha__date__gte=desde, venta__fecha__date__lte=hasta)
+        .filter(venta__anulada_el__isnull=True, venta__fecha__date__gte=desde, venta__fecha__date__lte=hasta)
         .values('producto_id', 'producto__nombre', 'producto__sku', 'producto__categoria__nombre', 'producto__unidad_medida')
         .annotate(cant=Sum('cantidad'), facturado=Sum(subtotal), costo_total=Sum(costo), ventas=Count('venta', distinct=True))
     )
@@ -215,7 +215,7 @@ def seccion_resumen(desde, hasta):
                      'total': _f(r['total']), 'n': r['n']}
                     for r in qs.values('tipo_factura').annotate(total=Sum('totales'), n=Count('id')).order_by('-total')]
 
-    impagas = Venta.objects.filter(estado_pago='IMPAGA').aggregate(t=Sum('totales'), n=Count('id'))
+    impagas = Venta.vigentes.filter(estado_pago='IMPAGA').aggregate(t=Sum('totales'), n=Count('id'))
     pres = Presupuesto.objects.filter(fecha_creacion__date__gte=desde, fecha_creacion__date__lte=hasta)
     pres_n = pres.count()
     pres_conv = pres.filter(venta_asociada__isnull=False).count()
@@ -274,7 +274,7 @@ def seccion_productos(desde, hasta):
 
 def seccion_clientes(desde, hasta):
     filas = _tabla_clientes(desde, hasta)
-    deudores = (Venta.objects.filter(estado_pago='IMPAGA')
+    deudores = (Venta.vigentes.filter(estado_pago='IMPAGA')
                 .values('cliente_id', 'cliente__nombre', 'cliente__apellido')
                 .annotate(deuda=Sum('totales'), n=Count('id'), desde=Max('fecha')).order_by('-deuda')[:20])
     return {

@@ -11,19 +11,20 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Q, Sum, Count
+from django.db.models import Count, F, Q, Sum
 from django.db.models.functions import TruncMonth, TruncDay
-from django.http import HttpResponse, JsonResponse
+from django.http import FileResponse, HttpResponse, JsonResponse
 from django.shortcuts import render, redirect, get_object_or_404
-from django.template.loader import render_to_string
 from django.utils import timezone
+from django.views.decorators.http import require_POST
 
 from rest_framework import viewsets
 from rest_framework.permissions import IsAuthenticated
 
 from productos.models import Producto
 
-from . import servicios
+from . import arca, comprobante, servicios
+from .servicios import NoSePuedeAnular, anular_venta
 from .models import (
     Cliente,
     Presupuesto,
@@ -52,7 +53,6 @@ from .forms import (
     ChoferForm,
 )
 
-from xhtml2pdf import pisa
 
 
 # ============================================================
@@ -774,9 +774,6 @@ def presupuesto_convertir_view(request, pk):
 
     # Configuraciones de ARCA desde el Tenant
     punto_venta_tenant = getattr(request.tenant, 'punto_venta', None)
-    cuit_emisor = getattr(request.tenant, 'cuit', None)
-    delegacion_aprobada = getattr(request.tenant, 'delegacion_aprobada', False)
-    api_key_arca = getattr(request.tenant, 'api_key_arca', None)
 
     # Sugerir el receptor
     ultima_venta = Venta.objects.filter(cliente=presupuesto.cliente).order_by('-fecha').first()
@@ -803,13 +800,10 @@ def presupuesto_convertir_view(request, pk):
             
             # --- VALIDACIÓN DE FACTURACIÓN ELECTRÓNICA ---
             if tipo_factura in ['A', 'B', 'C']:
-                if not delegacion_aprobada:
-                    messages.error(request, "Error: La delegación en ARCA no está aprobada. Solo podés emitir Remitos Internos (X).")
-                    return redirect('presupuesto_detalle', pk=pk)
-                
-                if not punto_venta_tenant or not cuit_emisor or not api_key_arca:
-                    messages.error(request, "Error: Faltan datos de configuración (Punto de Venta, CUIT o API Key). Contactá a soporte.")
-                    return redirect('presupuesto_detalle', pk=pk)
+                problema = arca.problema_para_facturar(request.tenant, presupuesto.cliente, tipo_factura)
+                if problema:
+                    messages.error(request, problema)
+                    return redirect('presupuesto_convertir', pk=pk)
 
             try:
                 # Transacción para asegurar que se crea todo (venta, detalles, envíos) o nada
@@ -840,10 +834,8 @@ def presupuesto_convertir_view(request, pk):
                             precio_unitario_historico=detalle_presupuesto.precio_unitario_historico
                         )
 
-                        producto = detalle_presupuesto.producto
-                        if hasattr(producto, 'stock_actual') and producto.stock_actual is not None:
-                            producto.stock_actual -= detalle_presupuesto.cantidad
-                            producto.save()
+                        Producto.objects.filter(pk=detalle_presupuesto.producto_id).update(
+                            stock_actual=F('stock_actual') - detalle_presupuesto.cantidad)
 
                     # Logística
                     if requiere_envio:
@@ -859,17 +851,12 @@ def presupuesto_convertir_view(request, pk):
 
                 # --- LLAMADA A LA API DE ARCA (Fuera de la transacción de DB) ---
                 if tipo_factura in ['A', 'B', 'C']:
-                    exito, mensaje = solicitar_cae_arca(
-                        venta=venta, 
-                        tenant_name=request.tenant.schema_name, 
-                        cuit_emisor=cuit_emisor, 
-                        api_key=api_key_arca
-                    )
-                    
-                    if exito:
-                        messages.success(request, f'¡Venta #{venta.id} registrada! {mensaje}')
-                    else:
-                        messages.warning(request, f'Venta guardada localmente, pero falló AFIP: {mensaje}')
+                    try:
+                        arca.emitir_factura(venta, request.tenant)
+                        messages.success(request, f'Venta registrada. Factura {venta.tipo_factura} {venta.numero} autorizada por ARCA.')
+                    except arca.ErrorArca as e:
+                        messages.warning(request, f'La venta quedó guardada, pero sin factura. {e}')
+                    return redirect('venta_detalle', pk=venta.pk)
                 else:
                     messages.success(request, f'¡Remito #{venta.id} registrado con éxito y stock descontado!')
 
@@ -882,8 +869,11 @@ def presupuesto_convertir_view(request, pk):
 
     else:
         # GET: Armamos el form inicial
+        letras = arca.letras_posibles(request.tenant, presupuesto.cliente)
+        lista = letras and not arca.problema_para_facturar(request.tenant, presupuesto.cliente, letras[0])
         form = VentaConEnvioForm(
             initial={
+                'tipo_factura': letras[0] if lista else 'X',
                 'receptor': receptor_sugerido,
                 'punto_venta': punto_venta_tenant or '0001',
                 'requiere_envio': False,
@@ -1043,16 +1033,7 @@ def venta_detalle_view(request, pk):
         pk=pk
     )
 
-    detalles = []
-
-    if venta.presupuesto:
-
-        detalles = (
-            venta.presupuesto
-            .detalles
-            .select_related('producto')
-            .all()
-        )
+    detalles = venta.detalles.select_related('producto')
 
     return render(
         request,
@@ -1351,7 +1332,7 @@ def informes_gerencia_view(request):
         'fecha_fin'
     )
 
-    ventas_qs = Venta.objects.all()
+    ventas_qs = Venta.vigentes.all()
 
     if fecha_inicio:
 
@@ -1384,7 +1365,7 @@ def informes_gerencia_view(request):
     )
 
     totales_mensuales = (
-        Venta.objects
+        Venta.vigentes
         .all()
         .annotate(
             mes=TruncMonth('fecha')
@@ -1411,331 +1392,57 @@ def informes_gerencia_view(request):
         context
     )
 
-import io
-from decimal import Decimal
-from django.shortcuts import get_object_or_404
-from django.http import FileResponse
-from django.utils import timezone
-from reportlab.lib.pagesizes import A4
-from reportlab.lib import colors
-from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
-from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-from reportlab.lib.enums import TA_CENTER, TA_RIGHT, TA_LEFT, TA_JUSTIFY
-
-from .models import Venta 
+# ============================================================
+# COMPROBANTES, CAE Y ANULACIÓN
+# ============================================================
 
 @login_required
 def descargar_remito_pdf(request, pk):
-    venta = get_object_or_404(Venta, pk=pk)
-    detalles = venta.detalles.all()
+    """PDF del comprobante de la venta (factura con CAE o remito). ?nota=1: su nota de crédito."""
+    venta = get_object_or_404(Venta.objects.select_related('cliente', 'medio_pago', 'vendedor'), pk=pk)
+    nota = bool(request.GET.get('nota')) and bool(venta.nc_cae)
+    nombre = f"{'NotaCredito' if nota else 'Comprobante'}_{venta.tipo_factura}_{venta.punto_venta}_{venta.pk:08d}.pdf"
+    return FileResponse(comprobante.armar_pdf(venta, request.tenant, nota), as_attachment=True, filename=nombre)
 
-    buffer = io.BytesIO()
-    doc = SimpleDocTemplate(
-        buffer, 
-        pagesize=A4,
-        rightMargin=25, 
-        leftMargin=25, 
-        topMargin=25, 
-        bottomMargin=25
-    )
-    
-    elementos = []
-    estilos = getSampleStyleSheet()
-    
-    # --- ESTILOS PERSONALIZADOS ---
-    estilo_n = estilos['Normal']
-    estilo_n.fontSize = 8
-    estilo_n.leading = 10
 
-    estilo_bold = ParagraphStyle(name='Bold', parent=estilo_n, fontName='Helvetica-Bold')
-    estilo_titulo = ParagraphStyle(name='Titulo', parent=estilo_bold, fontSize=14)
-    estilo_titulo_der = ParagraphStyle(name='TituloDer', parent=estilo_titulo, alignment=TA_RIGHT)
-    estilo_letra = ParagraphStyle(name='Letra', parent=estilo_bold, fontSize=24, alignment=TA_CENTER)
-    estilo_derecha = ParagraphStyle(name='Derecha', parent=estilo_n, alignment=TA_RIGHT)
-    estilo_centro = ParagraphStyle(name='Centro', parent=estilo_n, alignment=TA_CENTER)
-    estilo_legales = ParagraphStyle(name='Legales', parent=estilo_n, alignment=TA_JUSTIFY, fontSize=7, leading=8.5)
+descargar_factura_pdf = descargar_remito_pdf
 
-    # --- 1. ENCABEZADO PRINCIPAL (Diseño a 3 columnas) ---
-    fecha_emision = venta.fecha.strftime('%d/%m/%y')
-    vencimiento = venta.fecha_vencimiento_cae.strftime('%d/%m/%y') if venta.fecha_vencimiento_cae else fecha_emision
-    estilo_letra = ParagraphStyle(
-        name='Letra', 
-        fontName='Helvetica-Bold', 
-        fontSize=28, 
-        leading=28, # El leading igual al fontSize evita que desborde hacia abajo
-        alignment=TA_CENTER
-    )
-    estilo_codigo = ParagraphStyle(
-        name='Codigo', 
-        fontName='Helvetica-Bold', 
-        fontSize=6, 
-        leading=6, 
-        alignment=TA_CENTER
-    )
-
-    # --- 1. ENCABEZADO PRINCIPAL (Diseño a 3 columnas) ---
-    fecha_emision = venta.fecha.strftime('%d/%m/%y')
-    vencimiento = venta.fecha_vencimiento_cae.strftime('%d/%m/%y') if venta.fecha_vencimiento_cae else fecha_emision
-
-    # Caja central de la letra (CON ALTURAS FIJAS)
-    tabla_letra = Table([
-        [Paragraph(f"{venta.tipo_factura}", estilo_letra)],
-        [Paragraph("Código 1", estilo_codigo)]
-    ], colWidths=[45], rowHeights=[32, 12]) # Fijamos 32px para la letra y 12px para el código
-
-    tabla_letra.setStyle(TableStyle([
-        ('BOX', (0,0), (-1,-1), 1, colors.black),
-        ('ALIGN', (0,0), (-1,-1), 'CENTER'),
-        ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
-        ('BOTTOMPADDING', (0,0), (-1,0), 6), # Empuja la letra un poquito hacia arriba
-        ('TOPPADDING', (0,1), (-1,1), 1),    # Margen superior del texto 'Código 1'
-        ('LINEABOVE', (0,1), (-1,1), 1, colors.black),
-    ]))
-
-    # Datos Izquierda
-    datos_izq = [
-        [Paragraph("NUEVA CASA S.A.", estilo_titulo)],
-        [Paragraph("C.U.I.T: 30-68856313-10", estilo_bold)],
-        [Paragraph("RESPONSABLE INSCRIPTO", estilo_bold)],
-        [Paragraph("INGRESOS BRUTOS C.M.: 902-142998-50", estilo_bold)],
-        [Paragraph("Inicio de Actividades 04/2001.", estilo_n)]
-    ]
-    t_izq = Table(datos_izq, colWidths=[240])
-    t_izq.setStyle(TableStyle([('ALIGN', (0,0), (-1,-1), 'LEFT'), ('PADDING', (0,0), (-1,-1), 1)]))
-
-    # Datos Derecha
-    tipo_comprobante_texto = "REMITO X" if venta.tipo_factura == 'X' else "VENTA CONTADO"
-    datos_der = [
-        [Paragraph(f"{tipo_comprobante_texto} {venta.punto_venta}-{venta.id:08d}", estilo_titulo_der)],
-        [Paragraph(f"Fecha: {fecha_emision}", estilo_derecha)],
-        [Paragraph(f"Vencimiento: {vencimiento}", estilo_derecha)],
-        [Paragraph("Original<br/>Hoja 1 de 1", estilo_derecha)],
-        [Paragraph("FACTURA ELECTRONICA<br/>Entrega en Depósito", estilo_derecha)]
-    ]
-    t_der = Table(datos_der, colWidths=[240])
-    t_der.setStyle(TableStyle([('ALIGN', (0,0), (-1,-1), 'RIGHT'), ('PADDING', (0,0), (-1,-1), 1)]))
-
-    # Ensamblar encabezado
-    encabezado_principal = Table([[t_izq, tabla_letra, t_der]], colWidths=[250, 45, 250])
-    encabezado_principal.setStyle(TableStyle([
-        ('VALIGN', (0,0), (-1,-1), 'TOP'),
-        ('BOTTOMPADDING', (0,0), (-1,-1), 10),
-        ('LINEBELOW', (0,0), (-1,-1), 1, colors.black)
-    ]))
-    elementos.append(encabezado_principal)
-    elementos.append(Spacer(1, 5))
-
-    # --- 2. DATOS DEL CLIENTE ---
-    cliente = venta.cliente
-    nombre_cliente = f"{cliente.nombre} {cliente.apellido or ''}".strip() if cliente else "Consumidor Final"
-    direccion = cliente.direcciones if cliente else "Sin Domicilio"
-    condicion_iva = cliente.get_condicion_fiscal_display().upper() if cliente else "CONSUMIDOR FINAL"
-    cuit = cliente.cuit if cliente else "00000000000"
-    
-    # CORRECCIÓN DEL MEDIO DE PAGO: Evitamos get_medio_pago_display()
-    condicion_venta = venta.medio_pago.nombre.upper() if venta.medio_pago else "NO ESPECIFICADO"
-
-    datos_cliente = [
-        [Paragraph(f"<b>{nombre_cliente}</b>", estilo_n)],
-        [Paragraph(f"{direccion}", estilo_n)],
-        [Paragraph(f"{condicion_venta}", estilo_n)],
-        [Paragraph(f"<b>IVA.:</b> {condicion_iva} - <b>CUIT.:</b> {cuit}", estilo_n)]
-    ]
-    t_cliente = Table(datos_cliente, colWidths=[545])
-    t_cliente.setStyle(TableStyle([
-        ('BOX', (0,0), (-1,-1), 1, colors.black),
-        ('PADDING', (0,0), (-1,-1), 4),
-    ]))
-    elementos.append(t_cliente)
-    elementos.append(Spacer(1, 5))
-
-    # --- 3. BARRA DE METADATOS ---
-    vendedor_str = venta.vendedor.username.upper() if venta.vendedor else 'SISTEMA'
-    datos_meta = [[
-        Paragraph("<b>ORDEN DE COMPRA:</b>", estilo_n),
-        Paragraph("<b>Operador:</b> SISTEMA", estilo_n),
-        Paragraph("<b>Autorización:</b> ACO", estilo_n),
-        Paragraph("<b>Consulta Entregas:</b> 1127904926", estilo_n),
-        Paragraph(f"<b>Vendedor:</b> {vendedor_str}", estilo_n)
-    ]]
-    t_meta = Table(datos_meta, colWidths=[100, 100, 100, 145, 100])
-    t_meta.setStyle(TableStyle([
-        ('BOX', (0,0), (-1,-1), 1, colors.black),
-        ('LINEBEFORE', (1,0), (-1,-1), 1, colors.black),
-        ('PADDING', (0,0), (-1,-1), 3),
-        ('VALIGN', (0,0), (-1,-1), 'MIDDLE')
-    ]))
-    elementos.append(t_meta)
-    elementos.append(Spacer(1, 5))
-
-    # --- 4. TABLA DE PRODUCTOS ---
-    headers = ['Código', 'Descripción', 'Cantidad', 'Calidad', 'Fecha Prob. Ent.', 'Precio Unit.', 'Precio Total']
-    datos_tabla = [[Paragraph(f"<b>{h}</b>", estilo_centro) for h in headers]]
-    
-    for detalle in detalles:
-        codigo = detalle.producto.sku or str(detalle.producto.id)
-        desc = detalle.producto.nombre.upper()
-        cant = f"{detalle.cantidad:.2f}"
-        calidad = "N" # Default estético
-        p_unit = f"{detalle.precio_unitario_historico:,.2f}"
-        p_tot = f"{detalle.subtotal:,.2f}"
-        
-        datos_tabla.append([
-            Paragraph(codigo, estilo_centro),
-            Paragraph(desc, estilo_n),
-            Paragraph(cant, estilo_derecha),
-            Paragraph(calidad, estilo_centro),
-            Paragraph(fecha_emision, estilo_centro),
-            Paragraph(p_unit, estilo_derecha),
-            Paragraph(p_tot, estilo_derecha)
-        ])
-
-    # Fila vacía para expandir
-    datos_tabla.append(["\n\n\n\n\n", "", "", "", "", "", ""])
-
-    t_productos = Table(datos_tabla, colWidths=[55, 200, 50, 45, 75, 60, 60])
-    t_productos.setStyle(TableStyle([
-        ('GRID', (0,0), (-1,-1), 0.5, colors.black),
-        ('BACKGROUND', (0,0), (-1,0), colors.lightgrey),
-        ('VALIGN', (0,0), (-1,-1), 'TOP'),
-        ('ALIGN', (1,1), (1,-1), 'LEFT'),
-        ('BOTTOMPADDING', (0,0), (-1,0), 5),
-    ]))
-    elementos.append(t_productos)
-    elementos.append(Spacer(1, 5))
-
-    # --- 5. TOTALES Y LIQUIDACIÓN ---
-    # Extraemos el IVA del JSON (si existe)
-    iva_dict = venta.iva_total_discriminado or {}
-    # Tomamos la primera clave para mostrar (ej: "10.5" o "21.0"), o un default
-    porcentaje_iva_str = next(iter(iva_dict.keys()), "21.0") if iva_dict else "0.0"
-    monto_iva_total = sum(iva_dict.values()) if iva_dict else 0.0
-
-    # Bloque Izquierdo (Percepciones y Estado)
-    datos_liq_izq = [
-        [Paragraph("<font size=18 color='grey'><b>PAGADA</b></font>", estilo_centro)],
-        [Paragraph(f"Costo de Envío: ${venta.costo_envio:,.2f}", estilo_n)],
-        # Acá se pueden agregar percepciones reales si las calculás en el backend
-    ]
-    t_liq_izq = Table(datos_liq_izq, colWidths=[200])
-    t_liq_izq.setStyle(TableStyle([('ALIGN', (0,0), (-1,-1), 'CENTER'), ('VALIGN', (0,0), (-1,-1), 'MIDDLE')]))
-
-    # Bloque Derecho (Totales)
-    datos_liq_der = [
-        [Paragraph("Subtotal Net", estilo_n), Paragraph(f"{venta.neto_gravado:,.2f}", estilo_derecha)],
-        [Paragraph("A Cuenta", estilo_n), Paragraph(f"{venta.totales:,.2f}", estilo_derecha)],
-        [Paragraph("Saldo", estilo_n), Paragraph("0.00", estilo_derecha)],
-        [Paragraph("Recargo 0.00%", estilo_n), Paragraph("0.00", estilo_derecha)],
-        [Paragraph("Neto Gravado", estilo_n), Paragraph(f"{venta.neto_gravado:,.2f}", estilo_derecha)],
-        [Paragraph(f"I.V.A. {porcentaje_iva_str}%", estilo_n), Paragraph(f"{monto_iva_total:,.2f}", estilo_derecha)],
-        [Paragraph("<b>TOTAL</b>", estilo_bold), Paragraph(f"<b>{venta.totales:,.2f}</b>", estilo_derecha)],
-    ]
-    t_liq_der = Table(datos_liq_der, colWidths=[95, 95])
-    t_liq_der.setStyle(TableStyle([
-        ('LINEBEFORE', (1,0), (1,-1), 0.5, colors.grey),
-        ('LINEABOVE', (0,-1), (-1,-1), 1, colors.black),
-        ('PADDING', (0,0), (-1,-1), 2)
-    ]))
-
-    t_liquidacion = Table([[t_liq_izq, "", t_liq_der]], colWidths=[250, 95, 200])
-    t_liquidacion.setStyle(TableStyle([
-        ('BOX', (0,0), (-1,-1), 1, colors.black),
-        ('VALIGN', (0,0), (-1,-1), 'TOP'),
-    ]))
-    elementos.append(t_liquidacion)
-    elementos.append(Spacer(1, 10))
-
-    # --- 6. LEGALES ---
-    texto_legales = (
-        "El Plazo máximo para la entrega total de la mercadería será de 24 horas Lista Mayorista, "
-        "30 días Materiales de Construcción & 120 días Pisos, Revestimientos, Sanitarios & Griferías. "
-        "Los reclamos por rotura deberán efectuarse dentro de las 48 horas hábiles de entregada la mercadería. "
-        "Superado ese plazo, no se aceptan reclamos excepto que estén observados en el remito de entrega. "
-        "Las devoluciones de material se encuentran sujetas a previa autorización del área comercial. "
-        "No se aceptan devoluciones de bolsas, vigas, pisos & revestimientos. "
-        "El retiro en obra del material tendrá un costo adicional por acarreo, a excepción de Pallets y Envases de Bolsones."
-    )
-    elementos.append(Paragraph(texto_legales, estilo_legales))
-    elementos.append(Spacer(1, 15))
-
-    # --- 7. AFIP ---
-    if venta.cae:
-        datos_afip = [[
-            Paragraph(f"<b>CAE.:</b> {venta.cae}", estilo_n),
-            Paragraph(f"<b>Vto.:</b> {vencimiento}", estilo_n)
-        ]]
-        t_afip = Table(datos_afip, colWidths=[270, 270])
-        t_afip.setStyle(TableStyle([('ALIGN', (1,0), (1,0), 'RIGHT')]))
-        elementos.append(t_afip)
-
-    # Renderizar
-    doc.build(elementos)
-    buffer.seek(0)
-    
-    nombre_archivo = f"Comprobante_{venta.tipo_factura}_{venta.punto_venta}_{venta.id:08d}.pdf"
-    return FileResponse(buffer, as_attachment=True, filename=nombre_archivo)
 
 @login_required
-def descargar_factura_pdf(
-    request,
-    pk
-):
+@require_POST
+def venta_pedir_cae_view(request, pk):
+    """Reintenta la factura de una venta que quedó sin CAE."""
+    venta = get_object_or_404(Venta, pk=pk)
+    if not venta.falta_cae:
+        messages.info(request, 'Esta venta no tiene una factura pendiente.')
+        return redirect('venta_detalle', pk=pk)
+    problema = arca.problema_para_facturar(request.tenant, venta.cliente, venta.tipo_factura)
+    if problema:
+        messages.error(request, problema)
+        return redirect('venta_detalle', pk=pk)
+    try:
+        arca.emitir_factura(venta, request.tenant)
+        messages.success(request, f'Factura {venta.tipo_factura} {venta.numero} autorizada por ARCA.')
+    except arca.ErrorArca as e:
+        messages.error(request, str(e))
+    return redirect('venta_detalle', pk=pk)
 
-    venta = get_object_or_404(
-        Venta.objects.select_related(
-            'cliente',
-            'presupuesto'
-        ),
-        pk=pk
-    )
 
-    detalles = []
-
-    if venta.presupuesto:
-
-        detalles = (
-            venta.presupuesto
-            .detalles
-            .select_related('producto')
-            .all()
-        )
-
-    context = {
-        'venta': venta,
-        'detalles': detalles,
-    }
-
-    html_string = render_to_string(
-        'pdf_factura.html',
-        context
-    )
-
-    response = HttpResponse(
-        content_type='application/pdf'
-    )
-
-    response[
-        'Content-Disposition'
-    ] = (
-        f'inline; '
-        f'filename="Factura_'
-        f'{venta.punto_venta}_'
-        f'{venta.id}.pdf"'
-    )
-
-    pisa_status = pisa.CreatePDF(
-        html_string,
-        dest=response
-    )
-
-    if pisa_status.err:
-
-        return HttpResponse(
-            'Tuvimos un error al generar el PDF '
-            f'<pre>{html_string}</pre>'
-        )
-
-    return response
+@login_required
+@require_POST
+def venta_anular_view(request, pk):
+    """Anula la venta: vuelve el stock y, si tenía CAE, emite la nota de crédito. Solo gerencia (core/roles.py)."""
+    motivo = request.POST.get('motivo', '').strip()
+    if not motivo:
+        messages.error(request, 'Escribí por qué se anula la venta.')
+        return redirect('venta_detalle', pk=pk)
+    try:
+        venta = anular_venta(pk, request.user, motivo, request.tenant)
+        messages.success(request, 'Venta anulada. El stock volvió al inventario.' + (
+            f' Se emitió la nota de crédito {venta.nc_numero}.' if venta.nc_cae else ''))
+    except (arca.ErrorArca, NoSePuedeAnular) as e:
+        messages.error(request, f'La venta no se anuló. {e}')
+    return redirect('venta_detalle', pk=pk)
 
 
 # ============================================================
@@ -1776,87 +1483,3 @@ def medio_pago_form_view(request, pk=None):
         'titulo': titulo,
         'medio': medio
     })
-    
-import requests
-from datetime import datetime
-import json
-import requests
-import re
-from datetime import datetime
-
-def solicitar_cae_arca(venta, tenant_name, cuit_emisor, api_key):
-    """
-    Se comunica con la API centralizada de FacturAR para solicitar el CAE a ARCA (AFIP).
-    Blindada contra errores de parseo y caídas de red.
-    """
-    URL_API = "https://apiarca.corexit.tech/api/v1/billing/emitir/"
-    
-    # 1. Armamos el array de IVA
-    ivas_array = []
-    if venta.iva_total_discriminado:
-        for alicuota, importe in venta.iva_total_discriminado.items():
-            ivas_array.append({
-                "alicuota": float(alicuota),
-                "importe": float(importe)
-            })
-
-    # 2. Limpiamos el CUIT/DNI del receptor para evitar errores de ValueError con int()
-    if venta.cliente and venta.cliente.cuit:
-        # Esto elimina guiones y espacios, dejando solo números
-        num_doc_limpio = re.sub(r'\D', '', str(venta.cliente.cuit))
-    else:
-        num_doc_limpio = "0"
-        
-    num_doc_int = int(num_doc_limpio) if num_doc_limpio else 0
-
-    # 3. Payload
-    payload = {
-        "saas": "NexoRetail",
-        "tenant": tenant_name,
-        "cuit_emisor": str(cuit_emisor),
-        "punto_venta": int(venta.punto_venta),
-        "monto_total": float(venta.totales),
-        "tipo_comprobante": venta.tipo_factura,
-        "concepto": 1, 
-        "tipo_documento_receptor": 80 if num_doc_int > 0 else 99,
-        "numero_documento_receptor": num_doc_int,
-        "importe_neto_gravado": float(venta.neto_gravado),
-        "importe_iva": float(venta.totales - venta.costo_envio - venta.neto_gravado),
-        "ivas": ivas_array
-    }
-
-    headers = {
-        "Authorization": f"Api-Key {api_key}", # Revisá si tu API usa Bearer o Api-Key
-        "Content-Type": "application/json"
-    }
-
-    try:
-        # Hacemos la petición
-        response = requests.post(URL_API, json=payload, headers=headers, timeout=25)
-        
-        # Intentamos parsear la respuesta como JSON
-        try:
-            data = response.json()
-        except ValueError:
-            # Si el server devuelve un HTML de error (Ej: 502 Bad Gateway) saltará acá
-            return False, f"La API devolvió un formato no válido (HTTP {response.status_code}): {response.text[:100]}"
-        
-        # Evaluamos el éxito
-        if response.status_code in [200, 201] and data.get('status') == 'ok':
-            venta.cae = data.get('cae')
-            
-            vto_str = data.get('vencimiento_cae')
-            if vto_str:
-                # Cortamos los primeros 10 caracteres por si viene como datetime (YYYY-MM-DD)
-                venta.fecha_vencimiento_cae = datetime.strptime(vto_str[:10], '%Y-%m-%d').date()
-            
-            venta.save()
-            return True, "Comprobante autorizado por ARCA exitosamente."
-        else:
-            # Si ARCA o tu API lo rechazan, capturamos el detalle
-            detalle = data.get('detalle', data)
-            return False, f"Rechazo de facturación (HTTP {response.status_code}): {detalle}"
-            
-    except Exception as e:
-        # Si ocurre CUALQUIER error de Python (timeout, red, variables nulas), lo ataja acá
-        return False, f"Error crítico en la conexión con API ARCA: {str(e)}"

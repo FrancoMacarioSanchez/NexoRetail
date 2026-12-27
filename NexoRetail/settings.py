@@ -277,6 +277,10 @@ COREX_METRICS_COLLECTOR = 'customers.corex.recolectar'
 COREX_SCHEMAS_DEMO = ['rtldemo']  # corralón de demostración (seed_demo): no se reporta al Hub
 
 # Los corralones viven en rtl<nombre>.corexit.tech (lo atiende Nginx)
+# Factura electrónica: APIServiceARCA. La clave es la API_KEY_NEXORETAIL de ese servicio.
+ARCA_API_URL = os.getenv('ARCA_API_URL', 'https://apiarca.corexit.tech/api/v1/billing/emitir/')
+ARCA_API_KEY = os.getenv('ARCA_API_KEY', '')
+
 NEXO_TENANT_PREFIX = os.getenv('NEXO_TENANT_PREFIX', 'rtl')
 NEXO_TENANT_DOMAIN_BASE = os.getenv('NEXO_TENANT_DOMAIN_BASE', 'corexit.tech')
 NEXO_LANDING_URL = os.getenv('NEXO_LANDING_URL', 'https://corexit.tech/nexoretail/')

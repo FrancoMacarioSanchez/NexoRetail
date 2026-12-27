@@ -19,14 +19,21 @@
             <p class="text-sm text-gray-500 dark:text-gray-400 mt-1 transition-colors">Resumen operativo actualizado al instante.</p>
         </div>
         <div class="flex gap-3">
-            <button class="px-4 py-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 transition-all flex items-center gap-2">
-                <span>⬇️</span> Reporte
-            </button>
+            {% if 'informes' in nx_puede %}<a href="{% url 'informes' %}" class="px-4 py-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 transition-all flex items-center gap-2">
+                Ver informes
+            </a>{% endif %}
             {% if 'pos_presupuesto' in nx_puede %}<a href="{% url 'pos_presupuesto' %}" class="px-5 py-2 bg-accent text-white rounded-xl text-sm font-bold hover:bg-blue-700 transition-all transform active:scale-95">
                 + Nueva Venta
             </a>{% endif %}
         </div>
     </div>
+
+    {% if guia_faltan %}
+    <a href="{% url 'guia' %}" class="flex items-center justify-between gap-4 p-5 rounded-2xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-900/20 text-indigo-900 dark:text-indigo-200 hover:bg-indigo-100 dark:hover:bg-indigo-900/40 transition fade-in-up">
+        <span><strong class="block">Terminá de preparar Nexo Retail</strong><span class="text-sm">Te {{ guia_faltan|pluralize:"queda,quedan" }} {{ guia_faltan }} paso{{ guia_faltan|pluralize }} para empezar a vender.</span></span>
+        <span class="font-bold text-sm whitespace-nowrap">Ver los pasos</span>
+    </a>
+    {% endif %}
 
     <!-- Tarjetas de KPIs -->
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">

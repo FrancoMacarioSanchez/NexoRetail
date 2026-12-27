@@ -167,7 +167,7 @@ def sugerir_reposicion(proveedor=None):
     from sales.models import DetalleVenta
 
     desde = timezone.now() - timedelta(days=DIAS_VENTAS)
-    vendidos = {f['producto']: f['n'] for f in DetalleVenta.objects.filter(venta__fecha__gte=desde)
+    vendidos = {f['producto']: f['n'] for f in DetalleVenta.objects.filter(venta__anulada_el__isnull=True, venta__fecha__gte=desde)
                 .values('producto').annotate(n=Sum('cantidad'))}
     en_camino = _en_camino()
     # Proveedor de cada producto: el de la última compra; si nunca se compró, el primero que tenga asignado.

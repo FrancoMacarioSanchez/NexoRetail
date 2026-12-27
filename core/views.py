@@ -32,6 +32,8 @@ from datetime import timedelta
 import json
 
 # Importa tus modelos (ajusta las rutas según tus apps)
+from core.empresa import pasos
+from core.roles import es_gerencia
 from sales.models import Venta, Presupuesto, Envio
 from productos.models import Producto 
 
@@ -44,12 +46,12 @@ def dashboard_view(request):
     inicio_mes = hoy.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     
     # 1. KPI: Ventas del Mes y Crecimiento
-    ventas_mes = Venta.objects.filter(fecha__gte=inicio_mes).aggregate(total=Sum('totales'))['total'] or 0
+    ventas_mes = Venta.vigentes.filter(fecha__gte=inicio_mes).aggregate(total=Sum('totales'))['total'] or 0
     
     hace_30_dias = hoy - timedelta(days=30)
     hace_60_dias = hoy - timedelta(days=60)
-    ventas_30_actuales = Venta.objects.filter(fecha__gte=hace_30_dias).aggregate(t=Sum('totales'))['t'] or 0
-    ventas_30_anteriores = Venta.objects.filter(fecha__gte=hace_60_dias, fecha__lt=hace_30_dias).aggregate(t=Sum('totales'))['t'] or 1 # Evitar div/0
+    ventas_30_actuales = Venta.vigentes.filter(fecha__gte=hace_30_dias).aggregate(t=Sum('totales'))['t'] or 0
+    ventas_30_anteriores = Venta.vigentes.filter(fecha__gte=hace_60_dias, fecha__lt=hace_30_dias).aggregate(t=Sum('totales'))['t'] or 1 # Evitar div/0
     
     crecimiento_ventas = ((ventas_30_actuales - ventas_30_anteriores) / ventas_30_anteriores) * 100
 
@@ -77,13 +79,14 @@ def dashboard_view(request):
         else:
             labels_grafico.append(dias_es[dia.weekday()])
             
-        total_dia = Venta.objects.filter(fecha__date=dia.date()).aggregate(t=Sum('totales'))['t'] or 0
+        total_dia = Venta.vigentes.filter(fecha__date=dia.date()).aggregate(t=Sum('totales'))['t'] or 0
         datos_grafico.append(float(total_dia))
 
     # 6. Actividad Reciente (Últimas 5 ventas)
     ultimas_ventas = Venta.objects.select_related('vendedor', 'cliente').order_by('-fecha')[:5]
 
     context = {
+        'guia_faltan': sum(not p[3] for p in pasos(request.tenant)[:5]) if es_gerencia(request.user) else 0,
         'ventas_mes': ventas_mes,
         'crecimiento_ventas': round(crecimiento_ventas, 1),
         'crecimiento_ventas_abs': round(abs(crecimiento_ventas), 1),

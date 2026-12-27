@@ -25,12 +25,13 @@ _PRESUPUESTOS = {
 
 PANTALLAS = {
     VENTAS: _PRESUPUESTOS | {
+        'venta_pedir_cae',
         'pos_presupuesto', 'presupuesto_editar', 'actualizar_precios_presupuesto', 'api_buscar_productos',
         'cliente_crear', 'cliente_editar', 'envio_crear_editar', 'inventario',
         'obra_previsualizador', 'obra_calcular', 'obra_mezclas', 'obra_solicitudes', 'obra_solicitud_estado',
         'obra_informe', 'obra_informe_presupuesto',
     },
-    CAJA: _PRESUPUESTOS,
+    CAJA: _PRESUPUESTOS | {'venta_pedir_cae'},
     DEPOSITO: {
         'inventario', 'compras', 'compra_detalle', 'compra_recibir', 'venta_detalle', 'descargar_remito_pdf',
         'envios_pendientes', 'envio_crear_editar', 'cambiar_estado_envio', 'vehiculos_list', 'choferes_list',
