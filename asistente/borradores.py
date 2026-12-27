@@ -13,6 +13,7 @@ from django.utils.dateparse import parse_date
 
 from compras import servicios as compras
 from compras.models import Compra
+from core.roles import puede_accion
 from productos.models import Producto, Proveedor
 from sales.models import Cliente, Presupuesto
 from sales.servicios import reemplazar_detalles
@@ -477,6 +478,8 @@ def _tomar(usuario, borrador_id):
 def confirmar(usuario, borrador_id, cambios):
     """Una sola vez: la fila queda bloqueada y, si algo falla, no se guarda nada y se puede corregir."""
     b = _tomar(usuario, borrador_id)
+    if not puede_accion(usuario, BORRADORES[b.tipo].accion):
+        raise ErrorPedido('Tu rol no tiene permiso para confirmar esto. Pedíselo a gerencia.')
     aplicar_cambios(b, cambios)
     try:
         resultado = BORRADORES[b.tipo].confirmar(b, usuario)

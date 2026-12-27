@@ -12,7 +12,7 @@
                 {% include 'compras/_estado.html' %}
             </div>
             <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
-                {% if compra.proveedor %}<a href="{% url 'proveedor_detalle' compra.proveedor.pk %}" class="font-semibold hover:text-indigo-600">{{ compra.nombre_proveedor }}</a>{% else %}{{ compra.nombre_proveedor }}{% endif %}
+                {% if compra.proveedor and nx_gerencia %}<a href="{% url 'proveedor_detalle' compra.proveedor.pk %}" class="font-semibold hover:text-indigo-600">{{ compra.nombre_proveedor }}</a>{% else %}{{ compra.nombre_proveedor }}{% endif %}
                 · {{ compra.fecha|date:'d/m/Y' }}{% if compra.creada_por %} · la cargó {{ compra.creada_por.get_full_name|default:compra.creada_por.username }}{% endif %}
                 {% if compra.pendiente and compra.fecha_esperada %} · se espera el {{ compra.fecha_esperada|date:'d/m/Y' }}{% endif %}</p>
         </div>
@@ -28,24 +28,28 @@
         {% csrf_token %}
         <input type="hidden" name="version" value="{{ compra.version }}">
         <div class="nx-card lg:col-span-2 overflow-hidden">
-            <div class="nx-card-h"><h3>Productos</h3><span class="text-sm font-bold text-slate-900 dark:text-white">{{ compra.total|pesos }} <span class="font-normal text-slate-400">+ IVA</span></span></div>
+            <div class="nx-card-h"><h3>Productos</h3>{% if nx_gerencia %}<span class="text-sm font-bold text-slate-900 dark:text-white">{{ compra.total|pesos }} <span class="font-normal text-slate-400">+ IVA</span></span>{% endif %}</div>
             <div class="overflow-x-auto">
                 <table class="nx-tabla">
-                    <thead><tr><th>Producto</th><th class="num">Pedido</th><th class="num">Recibido</th>{% if compra.pendiente %}<th class="num">Llega ahora</th>{% endif %}<th class="num">Costo sin IVA</th>{% if not compra.pendiente %}<th class="num">Subtotal</th>{% endif %}</tr></thead>
+                    <thead><tr><th>Producto</th><th class="num">Pedido</th><th class="num">Recibido</th>{% if compra.pendiente %}<th class="num">Llega ahora</th>{% endif %}{% if nx_gerencia %}<th class="num">Costo sin IVA</th>{% if not compra.pendiente %}<th class="num">Subtotal</th>{% endif %}{% endif %}</tr></thead>
                     <tbody>
                     {% for d in detalles %}
                     <tr>
-                        <td><a href="{% url 'producto_editar' d.producto.pk %}" class="font-semibold hover:text-indigo-600">{{ d.producto.nombre }}</a>
+                        <td>{% if nx_gerencia %}<a href="{% url 'producto_editar' d.producto.pk %}" class="font-semibold hover:text-indigo-600">{{ d.producto.nombre }}</a>{% else %}<span class="font-semibold">{{ d.producto.nombre }}</span>{% endif %}
                             <span class="block text-[11px] text-slate-400">{% if d.producto.sku %}{{ d.producto.sku }} · {% endif %}{{ d.producto.get_unidad_medida_display }}</span></td>
                         <td class="num">{{ d.cantidad|floatformat:'-2' }}</td>
                         <td class="num {% if d.falta %}text-slate-400{% else %}font-bold text-emerald-600{% endif %}">{{ d.cantidad_recibida|floatformat:'-2' }}</td>
                         {% if compra.pendiente %}
                         <td class="num"><input type="number" name="cantidad_{{ d.pk }}" min="0" step="any" value="{{ d.falta|floatformat:'-2u' }}" aria-label="Cantidad que llegó de {{ d.producto.nombre }}"
                                 class="w-24 px-2 py-1.5 rounded-lg text-sm text-right bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"></td>
+                        {% endif %}
+                        {% if nx_gerencia %}
+                        {% if compra.pendiente %}
                         <td class="num"><input type="number" name="costo_{{ d.pk }}" min="0" step="any" value="{{ d.costo_unitario|stringformat:'s' }}" aria-label="Costo de {{ d.producto.nombre }}"
                                 class="w-28 px-2 py-1.5 rounded-lg text-sm text-right bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"></td>
                         {% else %}
                         <td class="num">{{ d.costo_unitario|pesos:2 }}</td><td class="num font-bold">{{ d.subtotal|pesos }}</td>
+                        {% endif %}
                         {% endif %}
                     </tr>
                     {% endfor %}
@@ -62,12 +66,16 @@
                 <label class="block"><span class="block text-xs font-bold text-slate-500 mb-1.5">Factura o remito</span>
                     <input name="comprobante" maxlength="60" value="{% if not compra.recibida_el %}{{ compra.comprobante }}{% endif %}" class="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
                     {% if compra.recibida_el and compra.comprobante %}<span class="block text-xs text-slate-500 mt-1.5">Entregas anteriores: {{ compra.comprobante }}</span>{% endif %}</label>
+                {% if nx_gerencia %}
                 <label class="flex items-start gap-2.5 text-sm text-slate-600 dark:text-slate-300"><input type="checkbox" name="mantener_margen" value="1" class="mt-0.5 w-4 h-4 accent-indigo-600">
                     <span>Si cambió el costo, ajustar el precio de venta para mantener el margen</span></label>
+                {% endif %}
                 <button class="w-full py-2.5 rounded-xl text-sm font-bold text-white bg-gradient-to-br from-indigo-500 to-violet-600 shadow-md shadow-indigo-500/25 hover:shadow-lg transition disabled:opacity-50">Sumar al stock</button>
             </div>
+            {% if nx_gerencia %}
             <button type="submit" form="cancelar" class="w-full py-2 rounded-xl text-sm font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10">
                 {% if compra.estado == 'PARCIAL' %}Cerrar: lo que falta no llega{% else %}Cancelar pedido{% endif %}</button>
+            {% endif %}
             {% else %}
             <div class="nx-card p-5 text-sm space-y-2">
                 {% if compra.recibida_el %}<p class="flex justify-between gap-3"><span class="text-slate-500">Recibida</span><span class="font-semibold">{{ compra.recibida_el|date:'d/m/Y H:i' }}</span></p>{% endif %}

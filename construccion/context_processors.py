@@ -1,6 +1,8 @@
 from django.conf import settings
 from django.db import DatabaseError
 
+from core.roles import es_gerencia, pantallas
+
 
 def nexo(request):
     """Datos que usa el layout en todas las pantallas internas."""
@@ -9,6 +11,8 @@ def nexo(request):
     if not usuario or not usuario.is_authenticated:
         return datos
 
+    datos['nx_puede'] = pantallas(usuario)
+    datos['nx_gerencia'] = es_gerencia(usuario)
     perfil = getattr(usuario, 'empleado_perfil', None)
     try:
         datos['nx_rol'] = perfil.get_rol_display() if perfil else ('Administrador' if usuario.is_superuser else 'Usuario')

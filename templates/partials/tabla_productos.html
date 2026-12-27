@@ -31,12 +31,14 @@
         {% endif %}
     </td>
     <td class="px-6 py-4 text-right text-sm">
+    {% if nx_gerencia %}
     <button hx-get="{% url 'producto_editar' producto.id %}" 
             hx-target="#modal-container" 
             hx-swap="innerHTML"
             class="text-accent hover:text-blue-800 dark:hover:text-blue-400 font-medium mr-3 transition-colors cursor-pointer">
         Editar
     </button>
+    {% endif %}
 </td>
 </tr>
 {% empty %}

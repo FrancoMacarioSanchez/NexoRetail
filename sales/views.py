@@ -1622,11 +1622,11 @@ def descargar_remito_pdf(request, pk):
 
     # Bloque Derecho (Totales)
     datos_liq_der = [
-        [Paragraph("Subtotal Net", estilo_n), Paragraph(f"{venta.costo_total:,.2f}", estilo_derecha)],
+        [Paragraph("Subtotal Net", estilo_n), Paragraph(f"{venta.neto_gravado:,.2f}", estilo_derecha)],
         [Paragraph("A Cuenta", estilo_n), Paragraph(f"{venta.totales:,.2f}", estilo_derecha)],
         [Paragraph("Saldo", estilo_n), Paragraph("0.00", estilo_derecha)],
         [Paragraph("Recargo 0.00%", estilo_n), Paragraph("0.00", estilo_derecha)],
-        [Paragraph("Neto Gravado", estilo_n), Paragraph(f"{venta.costo_total:,.2f}", estilo_derecha)],
+        [Paragraph("Neto Gravado", estilo_n), Paragraph(f"{venta.neto_gravado:,.2f}", estilo_derecha)],
         [Paragraph(f"I.V.A. {porcentaje_iva_str}%", estilo_n), Paragraph(f"{monto_iva_total:,.2f}", estilo_derecha)],
         [Paragraph("<b>TOTAL</b>", estilo_bold), Paragraph(f"<b>{venta.totales:,.2f}</b>", estilo_derecha)],
     ]
@@ -1820,8 +1820,8 @@ def solicitar_cae_arca(venta, tenant_name, cuit_emisor, api_key):
         "concepto": 1, 
         "tipo_documento_receptor": 80 if num_doc_int > 0 else 99,
         "numero_documento_receptor": num_doc_int,
-        "importe_neto_gravado": float(venta.costo_total),
-        "importe_iva": float(venta.totales - venta.costo_total),
+        "importe_neto_gravado": float(venta.neto_gravado),
+        "importe_iva": float(venta.totales - venta.costo_envio - venta.neto_gravado),
         "ivas": ivas_array
     }
 

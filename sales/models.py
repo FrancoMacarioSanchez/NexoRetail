@@ -134,6 +134,11 @@ class Venta(models.Model):
     # Total final de la venta (incluye productos + envío)
     totales = models.DecimalField(max_digits=12, decimal_places=2)
 
+    @property
+    def neto_gravado(self):
+        """Suma de los renglones al precio de venta, sin IVA. No usar costo_total: es lo que le cuesta al corralón."""
+        return sum((d.subtotal for d in self.detalles.all()), Decimal('0')).quantize(Decimal('0.01'))
+
     def clean(self):
         # Validamos que no se intente hacer un Remito (X) con un medio de pago que exige facturación
         if self.tipo_factura == 'X' and self.medio_pago and not self.medio_pago.permite_comprobante_interno:

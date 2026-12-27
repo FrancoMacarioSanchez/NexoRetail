@@ -109,7 +109,7 @@ class CuentasTests(SimpleTestCase):
 @override_settings(JARVIS_API_KEY='x')
 class Base(TestCase):
     def setUp(self):
-        self.usuario = get_user_model().objects.create_user('mostrador', password='x')
+        self.usuario = get_user_model().objects.create_superuser('mostrador', password='x')
         self.proveedor = Proveedor.objects.create(nombre='Ladrillera del Oeste S.A.', cuit='30-71111111-8')
         self.p = {}
         for i, (nombre, precio, unidad, stock, obra) in enumerate(CATALOGO, start=1):
@@ -183,7 +183,7 @@ class PresupuestoTests(Base):
 
     def test_otro_usuario_no_lo_puede_confirmar(self):
         r = self.hacer('armar_presupuesto', items=[{'nombre': 'hueco del 12', 'cantidad': 1}])
-        otro = get_user_model().objects.create_user('otro', password='x')
+        otro = get_user_model().objects.create_superuser('otro', password='x')
         with self.assertRaisesMessage(ErrorPedido, 'No encontré ese borrador'):
             borradores.confirmar(otro, r['borrador'].pk, {})
 
@@ -558,7 +558,7 @@ class ApiTests(Base):
 
     def test_cada_persona_ve_lo_suyo(self):
         self.mandar({'accion': 'armar_presupuesto', 'parametros': {'items': [{'nombre': 'hueco del 12', 'cantidad': 5}]}}, mensaje='secreto')
-        self.client.force_login(get_user_model().objects.create_user('otro', password='x'))
+        self.client.force_login(get_user_model().objects.create_superuser('otro', password='x'))
         self.assertEqual(self.client.get(reverse('jarvis_estado')).json()['mensajes'], [])
         self.assertEqual(self.client.post(reverse('jarvis_descartar'), json.dumps({'id': Borrador.objects.get().pk}), 'application/json').status_code, 400)
 

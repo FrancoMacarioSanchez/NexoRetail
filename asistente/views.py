@@ -8,6 +8,7 @@ from django.http import JsonResponse
 from django.views.decorators.http import require_GET, require_POST
 
 from core.jarvis import JarvisError, interpretar
+from core.roles import es_gerencia
 
 from . import borradores
 from .acciones import ACCIONES, ejecutar
@@ -153,7 +154,7 @@ def productos_view(request):
     q = request.GET.get('q', '').strip()[:100]
     if len(q) < 2:
         return JsonResponse({'productos': []})
-    compra = request.GET.get('compra') == '1'
+    compra = request.GET.get('compra') == '1' and es_gerencia(request.user)  # con compra=1 se ven costos
     return JsonResponse({'productos': [borradores.opcion(p, compra) for p in Buscador().buscar(q, maximo=8).opciones]})
 
 

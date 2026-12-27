@@ -10,7 +10,7 @@ inventados; en Nexo Retail, además, stock completo.
   pinturas, yeso, sanitarios, electricidad, gas, chapas, aberturas, herramientas, fijaciones) con datos del
   Previsualizador de obra; 6 proveedores, 18 clientes (RI, monotributo, exento y consumidor final),
   ~440 presupuestos en 90 días (~70 % convertidos en venta), envíos con 3 camiones y 3 choferes,
-  cuenta corriente con saldos impagos, reposición semanal de stock, algunos productos en stock crítico
+  reposición semanal de stock, algunos productos en stock crítico
   y 4 solicitudes de la calculadora pública.
 - Usuarios: `demo` (dueño, superusuario) y `vendedor`, `vendedora`, `caja`, `deposito`.
 - Opciones: `--nueva-clave`, `--password`, `--rehacer`, `--borrar`, `--dias`.
