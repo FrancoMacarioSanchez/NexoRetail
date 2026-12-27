@@ -8,13 +8,30 @@
         <a href="{% url 'ventas' %}" class="text-sm font-medium text-gray-500 hover:text-gray-800 dark:hover:text-white transition-colors">
             &larr; Volver a Ventas
         </a>
-        <a
-    href="{% url 'descargar_remito_pdf' venta.id %}"
-    target="_blank"
->
-    Imprimir remito
-</a>
+        <div class="flex flex-wrap justify-end gap-3">
+            {% if venta.falta_cae and 'venta_pedir_cae' in nx_puede %}
+            <form method="POST" action="{% url 'venta_pedir_cae' venta.id %}">{% csrf_token %}
+                <button class="px-5 py-2 bg-accent text-white rounded-xl text-sm font-bold hover:bg-blue-700 transition-all shadow-md">Pedir factura a ARCA</button>
+            </form>
+            {% endif %}
+            {% if venta.nc_cae %}
+            <a href="{% url 'descargar_remito_pdf' venta.id %}?nota=1" class="px-5 py-2 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 rounded-xl text-sm font-bold hover:bg-gray-200 transition">Descargar nota de crédito</a>
+            {% endif %}
+            <a href="{% url 'descargar_remito_pdf' venta.id %}" class="px-5 py-2 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 rounded-xl text-sm font-bold hover:bg-gray-200 transition">Descargar {% if venta.tipo_factura == 'X' %}remito{% else %}factura{% endif %}</a>
+        </div>
     </div>
+
+    {% if venta.anulada_el %}
+    <div class="p-5 rounded-2xl border text-sm bg-rose-50 border-rose-200 text-rose-800 dark:bg-rose-900/20 dark:border-rose-800 dark:text-rose-300 print:hidden">
+        <p class="font-bold">Venta anulada el {{ venta.anulada_el|date:"d/m/Y H:i" }}{% if venta.anulada_por %} por {{ venta.anulada_por.username }}{% endif %}</p>
+        <p class="mt-1">{{ venta.motivo_anulacion }}{% if venta.nc_cae %} · Nota de crédito {{ venta.nc_numero }}, CAE {{ venta.nc_cae }}{% endif %}</p>
+    </div>
+    {% elif venta.falta_cae %}
+    <div class="p-5 rounded-2xl border text-sm bg-amber-50 border-amber-200 text-amber-900 dark:bg-amber-900/20 dark:border-amber-800 dark:text-amber-200 print:hidden">
+        <p class="font-bold">Esta venta todavía no tiene factura</p>
+        <p class="mt-1">{{ venta.error_arca|default:"No se completó el pedido a ARCA. Podés reintentarlo: no se va a duplicar." }}</p>
+    </div>
+    {% endif %}
 
     <!-- Contenedor del Comprobante (Factura) -->
     <div class="bg-white dark:bg-gray-900 p-8 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 text-gray-800 dark:text-gray-200 transition-colors">
@@ -23,13 +40,13 @@
         <div class="flex flex-col md:flex-row justify-between items-start border-b border-gray-200 dark:border-gray-700 pb-6 mb-6">
             <div>
                 <h1 class="text-3xl font-black text-accent uppercase">{{ venta.get_tipo_factura_display }}</h1>
-                <p class="text-sm text-gray-500 mt-1">Nº Comprobante: <span class="font-mono font-bold text-gray-800 dark:text-gray-300">{{ venta.punto_venta }}-{{ venta.id|stringformat:"08d" }}</span></p>
+                <p class="text-sm text-gray-500 mt-1">Nº Comprobante: <span class="font-mono font-bold text-gray-800 dark:text-gray-300">{{ venta.numero }}</span></p>
                 <p class="text-sm text-gray-500">Fecha de emisión: {{ venta.fecha|date:"d/m/Y H:i" }}</p>
             </div>
             <div class="text-left md:text-right mt-4 md:mt-0">
-                <h2 class="text-xl font-bold">Corralón Mayorista</h2>
-                <p class="text-sm text-gray-500">CUIT: 30-12345678-9</p>
-                <p class="text-sm text-gray-500">Av. San Martín 1234, Buenos Aires</p>
+                <h2 class="text-xl font-bold">{{ request.tenant.nombre }}</h2>
+                {% if request.tenant.cuit %}<p class="text-sm text-gray-500">CUIT: {{ request.tenant.cuit }}</p>{% endif %}
+                {% if request.tenant.direccion and request.tenant.direccion != 'generic' %}<p class="text-sm text-gray-500">{{ request.tenant.direccion }}</p>{% endif %}
             </div>
         </div>
 
@@ -40,7 +57,7 @@
                 <p class="font-medium text-lg">{{ venta.receptor }}</p>
                 {% if venta.cliente %}
                     <p class="text-sm text-gray-600 dark:text-gray-400">Condición: {{ venta.cliente.get_condicion_fiscal_display }}</p>
-                    {% if venta.cliente.cuit_dni %}<p class="text-sm text-gray-600 dark:text-gray-400">CUIT/DNI: {{ venta.cliente.cuit_dni }}</p>{% endif %}
+                    {% if venta.cliente.cuit %}<p class="text-sm text-gray-600 dark:text-gray-400">CUIT/DNI: {{ venta.cliente.cuit }}</p>{% endif %}
                 {% else %}
                     <p class="text-sm text-gray-600 dark:text-gray-400">Consumidor Final</p>
                 {% endif %}
@@ -124,7 +141,7 @@
                         <td class="py-3 text-right">{{ det.cantidad|floatformat:2 }}</td>
                         <td class="py-3 text-right">${{ det.precio_unitario_historico|intcomma }}</td>
                         <td class="py-3 text-right font-medium text-gray-900 dark:text-gray-100">
-                            ${% widthratio det.precio_unitario_historico 1 det.cantidad as subtotal_linea %}{{ subtotal_linea|intcomma }}
+                            ${{ det.subtotal|floatformat:2|intcomma }}
                         </td>
                     </tr>
                     {% empty %}
@@ -140,6 +157,9 @@
         <div class="flex justify-end border-t-2 border-gray-200 dark:border-gray-700 pt-4">
             <div class="w-full md:w-1/2 lg:w-1/3 space-y-2 text-sm">
                 
+                {% if venta.costo_envio %}
+                <div class="flex justify-between text-gray-600 dark:text-gray-400"><span>Envío</span><span>${{ venta.costo_envio|intcomma }}</span></div>
+                {% endif %}
                 <!-- Desglose de IVA dinámico desde el JSONField -->
                 {% for alicuota, monto in venta.iva_total_discriminado.items %}
                 <div class="flex justify-between text-gray-600 dark:text-gray-400">
@@ -169,6 +189,21 @@
         </div>
         {% endif %}
     </div>
+
+    {% if not venta.anulada_el and 'venta_anular' in nx_puede %}
+    <details class="bg-white dark:bg-gray-900 p-5 rounded-xl border border-gray-200 dark:border-gray-700 text-sm print:hidden">
+        <summary class="cursor-pointer font-bold text-rose-600 dark:text-rose-400">Anular esta venta</summary>
+        <form method="POST" action="{% url 'venta_anular' venta.id %}" class="mt-4 space-y-4">
+            {% csrf_token %}
+            <p class="text-gray-600 dark:text-gray-400">El stock vuelve al inventario, la venta deja de contar en los informes{% if venta.cae %} y se emite una nota de crédito en ARCA por el total{% endif %}. No se puede deshacer. Si ya la cobraste, la devolución del dinero la hacés vos.</p>
+            <div>
+                <label for="motivo" class="block text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-2">Motivo</label>
+                <input id="motivo" name="motivo" required maxlength="200" class="w-full px-4 py-2 rounded-lg bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-800 dark:text-white">
+            </div>
+            <button class="px-5 py-2 bg-rose-600 text-white rounded-xl text-sm font-bold hover:bg-rose-700 transition">Anular la venta por ${{ venta.totales|intcomma }}</button>
+        </form>
+    </details>
+    {% endif %}
 </div>
 
 <!-- Contenedor vacío donde HTMX inyectará el modal de Logística -->

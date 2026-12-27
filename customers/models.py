@@ -17,6 +17,11 @@ class Client(TenantMixin):
     direccion = models.CharField(blank=True, null=True, default="generic")
     condicion_fiscal = models.CharField(max_length=2, choices=CONDICION_FISCAL_CHOICES, default='CF')
     
+    ingresos_brutos = models.CharField('Ingresos Brutos', max_length=30, blank=True, default='')
+    inicio_actividades = models.DateField('Inicio de actividades', blank=True, null=True)
+    texto_comprobantes = models.TextField('Condiciones al pie de los comprobantes', blank=True, default='',
+                                          help_text="Plazos de entrega, cambios y devoluciones")
+
     # 2. Configuración de Facturación (ARCA)
     punto_venta = models.CharField(max_length=5, blank=True, null=True, help_text="Ej: 0004")
     delegacion_aprobada = models.BooleanField(default=False, help_text="Marcar como True cuando se apruebe la delegación en AFIP")

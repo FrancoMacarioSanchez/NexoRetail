@@ -240,7 +240,7 @@ NO_POR_DEFECTO = {'CEMENTO': {'albanileria'}, 'CERAMICO': {'pared', 'revestimien
 def _materiales_por_defecto(productos, elegidos):
     """rol -> el producto que más vende el corralón, de los que tienen datos técnicos y stock. Respeta los ya elegidos."""
     desde = timezone.now() - timedelta(days=180)
-    vendido = dict(DetalleVenta.objects.filter(venta__fecha__gte=desde, producto_id__in=productos).values_list('producto')
+    vendido = dict(DetalleVenta.objects.filter(venta__anulada_el__isnull=True, venta__fecha__gte=desde, producto_id__in=productos).values_list('producto')
                    .annotate(n=Count('venta', distinct=True)).order_by())
 
     def mejor(rol, prefiere=lambda nombre: True):
@@ -685,7 +685,7 @@ def ver_cliente(usuario, p, respuesta):
         return tarjeta('Encontré varios:', tabla={'columnas': ['Cliente', 'CUIT o DNI', 'Teléfono'], 'filas': [
             [enlace(str(c), reverse('cliente_detalle', args=[c.pk])), c.cuit or '—', c.telefono or '—'] for c in encontrados]})
     c = encontrados[0]
-    ventas = Venta.objects.filter(cliente=c).aggregate(
+    ventas = Venta.vigentes.filter(cliente=c).aggregate(
         n=Count('id'), total=Sum('totales'), ultima=Max('fecha'), deuda=Sum('totales', filter=Q(estado_pago='IMPAGA')))
     medidas = [{'nombre': 'Compras', 'detalle': f'última el {timezone.localtime(ventas["ultima"]):%d/%m/%Y}' if ventas['ultima'] else 'todavía no compró',
                 'valor': f'{ventas["n"]} · {pesos(ventas["total"] or 0)}'}]
@@ -697,7 +697,7 @@ def ver_cliente(usuario, p, respuesta):
 
 
 def ver_deudas(usuario, p, respuesta):
-    filas = (Venta.objects.filter(estado_pago='IMPAGA').values('cliente_id', 'cliente__nombre', 'cliente__apellido')
+    filas = (Venta.vigentes.filter(estado_pago='IMPAGA').values('cliente_id', 'cliente__nombre', 'cliente__apellido')
              .annotate(total=Sum('totales'), n=Count('id'), vieja=Max('fecha')).order_by('-total'))
     if not filas:
         return tarjeta('No hay ventas impagas.')

@@ -2,8 +2,13 @@
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.db import transaction
+from django.db.models import F
+from django.utils import timezone
 
-from .models import DetallePresupuesto
+from productos.models import Producto
+
+from . import arca
+from .models import DetallePresupuesto, Envio, Venta
 
 CENTAVO = Decimal('0.01')
 
@@ -54,3 +59,34 @@ def actualizar_precios(presupuesto):
         lineas.append((d.producto, d.cantidad, d.producto.precio))
     _aplicar(presupuesto, calcular_totales(lineas))
     return presupuesto
+
+
+class NoSePuedeAnular(Exception):
+    pass
+
+
+@transaction.atomic
+def anular_venta(pk, usuario, motivo, empresa):
+    """
+    Anula una venta entera. Con CAE, primero sale la nota de crédito: si ARCA la rechaza no cambia nada.
+    El presupuesto queda libre para volver a venderse.
+    """
+    venta = Venta.objects.select_for_update().get(pk=pk)
+    if venta.anulada_el:
+        raise NoSePuedeAnular('Ya estaba anulada.')
+    if venta.arca_incierto:
+        raise NoSePuedeAnular('No sabemos si ARCA llegó a emitir la factura. Reintentá la factura y después anulá.')
+    if venta.cae:
+        nota = arca.emitir_nota_credito(venta, empresa)
+        venta.nc_cae, venta.nc_numero = nota['cae'], nota['numero']
+        venta.nc_fecha, venta.nc_vencimiento_cae = nota['fecha'], nota['vencimiento']
+    for d in venta.detalles.all():
+        Producto.objects.filter(pk=d.producto_id).update(stock_actual=F('stock_actual') + d.cantidad)
+    Envio.objects.filter(venta=venta).exclude(estado='E').update(estado='X')
+    if venta.presupuesto_id:
+        motivo = f'{motivo} (presupuesto N° {venta.presupuesto_id})'
+    venta.presupuesto = None
+    venta.anulada_el, venta.anulada_por, venta.motivo_anulacion = timezone.now(), usuario, motivo[:255]
+    # Sin Venta.clean(): una regla nueva del medio de pago no puede impedir la anulación
+    super(Venta, venta).save()
+    return venta

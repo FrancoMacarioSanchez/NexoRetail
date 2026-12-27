@@ -200,7 +200,7 @@ def recolectar(fecha):
     inicio = timezone.make_aware(datetime.combine(fecha, time.min))
     fin = timezone.make_aware(datetime.combine(fecha, time.max))
 
-    ventas = Venta.objects.filter(fecha__range=(inicio, fin)).aggregate(n=Count('id'), total=Sum('totales'))
+    ventas = Venta.vigentes.filter(fecha__range=(inicio, fin)).aggregate(n=Count('id'), total=Sum('totales'))
     presupuestos = Presupuesto.objects.filter(fecha_creacion__range=(inicio, fin)).aggregate(
         n=Count('id'), total=Sum('total'))
     return {

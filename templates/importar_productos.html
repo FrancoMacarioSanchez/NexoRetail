@@ -1,0 +1,78 @@
+{% extends 'base.html' %}
+{% load humanize %}
+{% block title %}Importar productos{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto py-8 space-y-6">
+    <a href="{% url 'inventario' %}" class="text-sm font-medium text-gray-500 hover:text-gray-800 dark:hover:text-white transition-colors">&larr; Volver a Productos</a>
+
+    {% if plan %}
+    <div class="bg-white dark:bg-gray-800 p-8 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 space-y-6">
+        <div>
+            <h2 class="text-2xl font-extrabold text-gray-800 dark:text-white">Revisá antes de guardar</h2>
+            <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">Todavía no se cambió nada.</p>
+        </div>
+        <dl class="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
+            <div class="p-4 rounded-xl bg-gray-50 dark:bg-gray-900/50"><dd class="text-2xl font-black text-gray-800 dark:text-white">{{ plan.nuevos }}</dd><dt class="text-xs text-gray-500">Nuevos</dt></div>
+            <div class="p-4 rounded-xl bg-gray-50 dark:bg-gray-900/50"><dd class="text-2xl font-black text-gray-800 dark:text-white">{{ plan.actualizados }}</dd><dt class="text-xs text-gray-500">Se actualizan</dt></div>
+            <div class="p-4 rounded-xl bg-gray-50 dark:bg-gray-900/50"><dd class="text-2xl font-black text-gray-800 dark:text-white">{{ plan.iguales }}</dd><dt class="text-xs text-gray-500">Sin cambios</dt></div>
+            <div class="p-4 rounded-xl bg-gray-50 dark:bg-gray-900/50"><dd class="text-2xl font-black {% if plan.errores %}text-rose-600 dark:text-rose-400{% else %}text-gray-800 dark:text-white{% endif %}">{{ plan.errores|length }}</dd><dt class="text-xs text-gray-500">Filas con error</dt></div>
+        </dl>
+
+        {% if errores %}
+        <div class="p-4 rounded-xl bg-rose-50 dark:bg-rose-900/20 text-sm text-rose-800 dark:text-rose-300">
+            <p class="font-bold mb-1">Estas filas no se importan:</p>
+            <ul class="list-disc list-inside space-y-0.5">{% for e in errores %}<li>{{ e }}</li>{% endfor %}</ul>
+        </div>
+        {% endif %}
+
+        {% if muestra %}
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+                <thead><tr class="border-b border-gray-200 dark:border-gray-700 text-xs uppercase tracking-wider text-gray-500">
+                    <th class="py-2 font-medium">Producto</th><th class="py-2 font-medium text-right">Costo</th><th class="py-2 font-medium text-right">Precio sin IVA</th><th class="py-2 font-medium text-right">Stock</th></tr></thead>
+                <tbody class="divide-y divide-gray-100 dark:divide-gray-700 text-gray-800 dark:text-gray-200">
+                    {% for c in muestra %}
+                    <tr>
+                        <td class="py-2">{{ c.nombre }}{% if not c.id %} <span class="ml-1 px-2 py-0.5 rounded-md text-xs font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400">Nuevo</span>{% endif %}</td>
+                        <td class="py-2 text-right whitespace-nowrap">{% if c.datos.costo is not None %}{% if c.id %}<s class="text-gray-400">${{ c.antes.costo|intcomma }}</s> {% endif %}${{ c.datos.costo|intcomma }}{% else %}-{% endif %}</td>
+                        <td class="py-2 text-right whitespace-nowrap">{% if c.datos.precio is not None %}{% if c.id %}<s class="text-gray-400">${{ c.antes.precio|intcomma }}</s> {% endif %}${{ c.datos.precio|intcomma }}{% else %}-{% endif %}</td>
+                        <td class="py-2 text-right">{% if c.datos.stock_actual is not None %}{{ c.datos.stock_actual }}{% else %}-{% endif %}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% if faltan %}<p class="text-sm text-gray-500 mt-3">Y {{ faltan }} más.</p>{% endif %}
+        </div>
+        {% endif %}
+
+        <form method="POST" class="flex gap-4 pt-4 border-t border-gray-100 dark:border-gray-700">
+            {% csrf_token %}
+            <a href="{% url 'importar_productos' %}" class="flex-1 py-3 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 rounded-xl text-sm font-bold text-center hover:bg-gray-200 transition">Elegir otro archivo</a>
+            {% if plan.cambios %}<button name="confirmar" value="1" class="flex-1 py-3 bg-accent hover:bg-blue-700 text-white rounded-xl text-sm font-bold shadow-md transition">Guardar {{ plan.cambios|length }} productos</button>{% endif %}
+        </form>
+    </div>
+    {% else %}
+    <div class="bg-white dark:bg-gray-800 p-8 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700">
+        <div class="mb-6 border-b border-gray-100 dark:border-gray-700 pb-4">
+            <h2 class="text-2xl font-extrabold text-gray-800 dark:text-white">Importar productos</h2>
+            <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">Sirve para la primera carga y para actualizar precios con la lista de un proveedor. Los productos que ya tenés se reconocen por su código.</p>
+        </div>
+        {% if error %}<p role="alert" class="mb-6 p-4 rounded-xl bg-rose-50 dark:bg-rose-900/20 text-sm text-rose-800 dark:text-rose-300">{{ error }}</p>{% endif %}
+        <form method="POST" enctype="multipart/form-data" class="space-y-6">
+            {% csrf_token %}
+            <div>
+                <label for="archivo" class="block text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-2">Archivo Excel (.xlsx) o CSV</label>
+                <input type="file" id="archivo" name="archivo" accept=".xlsx,.csv,.txt" required class="w-full px-4 py-2 rounded-lg bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-800 dark:text-white text-sm">
+                <p class="text-xs text-gray-400 mt-1">Necesita una fila de títulos. <a href="{% url 'plantilla_productos' %}" class="text-accent font-bold hover:underline">Descargar una plantilla</a></p>
+            </div>
+            <div class="space-y-3 text-sm text-gray-800 dark:text-gray-200">
+                <label class="flex items-start gap-3"><input type="checkbox" name="con_iva" class="mt-1"> <span><strong>Los precios de venta ya incluyen IVA</strong><br><span class="text-gray-500 dark:text-gray-400">Lo descontamos, porque acá se guardan sin IVA.</span></span></label>
+                <label class="flex items-start gap-3"><input type="checkbox" name="pisar_stock" class="mt-1"> <span><strong>Reemplazar también el stock de los productos que ya tengo</strong><br><span class="text-gray-500 dark:text-gray-400">Si no lo marcás, el stock solo se carga en los productos nuevos.</span></span></label>
+            </div>
+            <button type="submit" class="w-full py-3 bg-accent hover:bg-blue-700 text-white rounded-xl text-sm font-bold shadow-md transition">Revisar archivo</button>
+        </form>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

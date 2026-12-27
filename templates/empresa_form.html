@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+{% block title %}Mi empresa{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto py-8 space-y-6">
+    <div class="p-5 rounded-2xl border text-sm {% if empresa.delegacion_aprobada %}bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-emerald-900/20 dark:border-emerald-800 dark:text-emerald-300{% else %}bg-amber-50 border-amber-200 text-amber-900 dark:bg-amber-900/20 dark:border-amber-800 dark:text-amber-200{% endif %}">
+        {% if empresa.delegacion_aprobada %}
+        <p class="font-bold">Factura electrónica activada</p>
+        <p class="mt-1">Las ventas con factura A, B o C piden el CAE a ARCA en el momento.</p>
+        {% else %}
+        <p class="font-bold">Factura electrónica sin activar</p>
+        <p class="mt-1">Completá CUIT, condición fiscal y punto de venta, y escribinos a <a class="underline font-bold" href="mailto:soporte@corexit.tech?subject=Activar%20factura%20electr%C3%B3nica%20en%20Nexo%20Retail">soporte@corexit.tech</a>. Te guiamos para autorizar a CoreX en ARCA. Mientras tanto podés vender con Remito (X).</p>
+        {% endif %}
+    </div>
+
+    <div class="bg-white dark:bg-gray-800 p-8 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700">
+        <div class="mb-6 border-b border-gray-100 dark:border-gray-700 pb-4">
+            <h2 class="text-2xl font-extrabold text-gray-800 dark:text-white">Mi empresa</h2>
+            <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">Estos datos salen en tus facturas y remitos.</p>
+        </div>
+
+        <form method="POST" class="space-y-6">
+            {% csrf_token %}
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {% for campo in form %}
+                <div{% if campo.name == 'nombre' or campo.name == 'direccion' or campo.name == 'texto_comprobantes' %} class="md:col-span-2"{% endif %}>
+                    <label for="{{ campo.id_for_label }}" class="block text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-2">{{ campo.label }}</label>
+                    {{ campo }}
+                    {% if campo.help_text %}<p class="text-xs text-gray-400 mt-1">{{ campo.help_text }}</p>{% endif %}
+                    {% for error in campo.errors %}<p class="text-xs text-rose-600 dark:text-rose-400 mt-1">{{ error }}</p>{% endfor %}
+                </div>
+                {% endfor %}
+            </div>
+            <div class="flex gap-4 pt-4 border-t border-gray-100 dark:border-gray-700">
+                <a href="{% url 'dashboard' %}" class="flex-1 py-3 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 rounded-xl text-sm font-bold text-center hover:bg-gray-200 transition">Cancelar</a>
+                <button type="submit" class="flex-1 py-3 bg-accent hover:bg-blue-700 text-white rounded-xl text-sm font-bold shadow-md transition">Guardar</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

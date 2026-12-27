@@ -16,7 +16,7 @@ class Cliente(models.Model):
     nombre = models.CharField(max_length=100)
     apellido = models.CharField(max_length=100, blank=True, null=True)
     condicion_fiscal = models.CharField(max_length=2, choices=CONDICION_FISCAL_CHOICES, default='CF')
-    cuit = models.CharField(max_length=12, blank=False, null=False)
+    cuit = models.CharField(max_length=15, blank=False, null=False)
     direcciones = models.TextField(blank=True, null=True, help_text="Soporta múltiples direcciones de obra o entrega")
     mail = models.EmailField(blank=True, null=True)
     telefono = models.CharField(max_length=50, blank=True, null=True)
@@ -93,6 +93,12 @@ class MedioPago(models.Model):
         estado = "Activo" if self.activo else "Inactivo"
         return f"{self.nombre} ({estado})"
 
+class VentasVigentes(models.Manager):
+    """Las ventas que cuentan para totales, informes y deudas: todas menos las anuladas."""
+    def get_queryset(self):
+        return super().get_queryset().filter(anulada_el__isnull=True)
+
+
 class Venta(models.Model):
     TIPO_FACTURA_CHOICES = [
         ('A', 'Factura A'),
@@ -130,9 +136,34 @@ class Venta(models.Model):
     punto_venta = models.CharField(max_length=10, help_text="Ej: 0004", default="0001")
     cae = models.CharField(max_length=100, blank=True, null=True)
     fecha_vencimiento_cae = models.DateField(blank=True, null=True)
-    
+    numero_comprobante = models.PositiveIntegerField(blank=True, null=True, help_text="Número que asignó ARCA")
+    fecha_comprobante = models.DateField(blank=True, null=True)
+    error_arca = models.TextField(blank=True, default='', help_text="Por qué no salió el CAE la última vez")
+    arca_incierto = models.BooleanField(default=False, help_text="Se pidió el CAE y no se sabe si ARCA lo emitió")
+
+    # Anulación. Si la venta tenía CAE, va con su nota de crédito.
+    anulada_el = models.DateTimeField(blank=True, null=True, db_index=True)
+    anulada_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='ventas_anuladas')
+    motivo_anulacion = models.CharField(max_length=255, blank=True, default='')
+    nc_cae = models.CharField(max_length=100, blank=True, default='')
+    nc_numero = models.PositiveIntegerField(blank=True, null=True)
+    nc_fecha = models.DateField(blank=True, null=True)
+    nc_vencimiento_cae = models.DateField(blank=True, null=True)
+
     # Total final de la venta (incluye productos + envío)
     totales = models.DecimalField(max_digits=12, decimal_places=2)
+
+    objects = models.Manager()
+    vigentes = VentasVigentes()
+
+    @property
+    def numero(self):
+        """El de ARCA si es factura con CAE; si no, el interno."""
+        return f'{str(self.punto_venta).zfill(4)}-{self.numero_comprobante or self.pk:08d}'
+
+    @property
+    def falta_cae(self):
+        return self.tipo_factura != 'X' and not self.cae and not self.anulada_el
 
     @property
     def neto_gravado(self):
