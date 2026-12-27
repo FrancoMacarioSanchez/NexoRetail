@@ -1,4 +1,5 @@
 from django.contrib import admin
+from django.views.generic import TemplateView
 from django.urls import path, include
 from core.views import dashboard_view
 from productos.views import ingreso_stock_view, procesar_factura_ia, guardar_ingreso_stock, crear_producto_ajax
@@ -9,6 +10,7 @@ from django.contrib.auth.views import LoginView, LogoutView, PasswordResetConfir
 from construccion.urls import urlpatterns_publicas
 from informes.views import informes_view
 from core.salud import healthz
+from core.olvide import OlvideView
 from core.equipo import equipo_view, equipo_form_view
 from corex_opiniones import opiniones
 
@@ -87,6 +89,9 @@ urlpatterns = [
     LoginView.as_view(template_name="registration/login.html"),
     name="login"
     ),
+
+    path('cuenta/olvide/', OlvideView.as_view(), name='olvide'),
+    path('cuenta/olvide/enviado/', TemplateView.as_view(template_name='registration/olvide_enviado.html'), name='olvide_enviado'),
 
     # Link de invitación que se manda al administrador de un corralón nuevo (Hub de CoreX)
     path(

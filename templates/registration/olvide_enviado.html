@@ -1,0 +1,18 @@
+{% load static %}<!DOCTYPE html>
+<html lang="es">
+<head>
+    {% include 'partials/_head.html' %}
+    <title>Revisá tu correo · NexoRetail</title>
+</head>
+<body class="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans flex items-center justify-center p-6">
+    <div class="w-full max-w-sm">
+        <div class="flex items-center gap-3 mb-10">
+            <img src="{% static 'marca/isotipo.png' %}" alt="" width="40" height="40" class="w-10 h-10 shrink-0 object-contain">
+            <p class="text-lg font-extrabold">NEXO<span class="text-indigo-500">Retail</span></p>
+        </div>
+        <h1 class="text-3xl font-extrabold tracking-tight">Revisá tu correo</h1>
+        <p class="text-sm text-slate-500 mt-3">Si ese email es de una cuenta, en unos minutos te llega un link para elegir una contraseña nueva. Revisá también el correo no deseado.</p>
+        <a href="{% url 'login' %}" class="mt-6 inline-block text-sm font-semibold text-indigo-600 dark:text-indigo-300 hover:underline">← Volver a ingresar</a>
+    </div>
+</body>
+</html>

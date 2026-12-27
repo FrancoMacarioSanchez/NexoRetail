@@ -1,0 +1,10 @@
+{% autoescape off %}Hola {{ user.first_name|default:user.get_username }}:
+
+Pediste una contraseña nueva para Nexo Retail. Tu usuario es: {{ user.get_username }}
+
+Elegila acá:
+{{ protocol }}://{{ domain }}{% url 'definir_password' uidb64=uid token=token %}
+
+El link sirve una sola vez. Si no lo pediste, ignorá este mensaje: tu contraseña no cambia.
+
+Equipo CoreX{% endautoescape %}

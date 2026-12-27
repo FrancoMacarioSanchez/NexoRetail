@@ -12,7 +12,7 @@ GERENCIA, VENTAS, CAJA, DEPOSITO, SIN_ACCESO = 'ADMIN', 'VENDEDOR', 'CAJA', 'LOG
 
 # Nombres de URL que puede abrir cualquiera que entró, sea cual sea su rol.
 COMUNES = {
-    'dashboard', 'opiniones', 'login', 'logout', 'definir_password', 'healthz',
+    'dashboard', 'opiniones', 'login', 'logout', 'definir_password', 'olvide', 'olvide_enviado', 'healthz',
     'calculadora_publica', 'calculadora_publica_calcular', 'calculadora_publica_solicitar', 'calculadora_publica_informe',
     'empleado-list', 'empleado-detail',  # la API ya deja leer a todos y escribir solo a gerencia
     'jarvis_estado', 'jarvis_mensaje', 'jarvis_productos', 'jarvis_confirmar', 'jarvis_descartar', 'jarvis_limpiar',
