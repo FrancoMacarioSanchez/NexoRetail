@@ -9,6 +9,7 @@ from django.contrib.auth.views import LoginView, LogoutView, PasswordResetConfir
 from construccion.urls import urlpatterns_publicas
 from informes.views import informes_view
 from core.salud import healthz
+from core.equipo import equipo_view, equipo_form_view
 from corex_opiniones import opiniones
 
 urlpatterns = [
@@ -30,6 +31,10 @@ urlpatterns = [
     path('subcategorias/<int:pk>/eliminar/', subcategoria_eliminar_view, name='subcategoria_eliminar'),
     
     path('compras/', include('compras.urls')),
+
+    path('equipo/', equipo_view, name='equipo'),
+    path('equipo/nuevo/', equipo_form_view, name='equipo_crear'),
+    path('equipo/<int:pk>/', equipo_form_view, name='equipo_editar'),
 
     path('clientes/', clientes_view, name='clientes'),
     path('clientes/nuevo/', cliente_crear_editar_view, name='cliente_crear'),

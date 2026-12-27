@@ -13,6 +13,7 @@ from django.urls import reverse
 from django.utils.dateparse import parse_date
 from django.views.decorators.http import require_GET, require_POST
 
+from core.roles import es_gerencia
 from productos.models import Producto, Proveedor
 
 from .models import Compra
@@ -116,10 +117,12 @@ def compra_detalle_view(request, pk):
 @require_POST
 def compra_recibir_view(request, pk):
     compra = get_object_or_404(Compra, pk=pk)
+    gerencia = es_gerencia(request.user)
+    # Quien no es gerencia recibe cantidades: el costo es el del pedido y los precios no se tocan.
     lineas = [{'producto_id': d.producto_id, 'cantidad': request.POST.get(f'cantidad_{d.pk}') or 0,
-               'costo': request.POST.get(f'costo_{d.pk}') or 0} for d in compra.detalles.all()]
+               'costo': (request.POST.get(f'costo_{d.pk}') or 0) if gerencia else d.costo_unitario} for d in compra.detalles.all()]
     try:
-        compra = recibir(compra, lineas, request.POST.get('comprobante', '').strip(), request.POST.get('mantener_margen') == '1',
+        compra = recibir(compra, lineas, request.POST.get('comprobante', '').strip(), gerencia and request.POST.get('mantener_margen') == '1',
                          version=request.POST.get('version', ''))
     except ErrorCompra as e:
         messages.error(request, str(e))

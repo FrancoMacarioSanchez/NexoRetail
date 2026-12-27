@@ -22,9 +22,9 @@
             <button class="px-4 py-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 transition-all flex items-center gap-2">
                 <span>⬇️</span> Reporte
             </button>
-            <a href="{% url 'pos_presupuesto' %}" class="px-5 py-2 bg-accent text-white rounded-xl text-sm font-bold hover:bg-blue-700 transition-all transform active:scale-95">
+            {% if 'pos_presupuesto' in nx_puede %}<a href="{% url 'pos_presupuesto' %}" class="px-5 py-2 bg-accent text-white rounded-xl text-sm font-bold hover:bg-blue-700 transition-all transform active:scale-95">
                 + Nueva Venta
-            </a>
+            </a>{% endif %}
         </div>
     </div>
 
@@ -116,7 +116,7 @@
         <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-6 border border-gray-100 dark:border-gray-700 flex flex-col">
             <div class="flex justify-between items-center mb-6">
                 <h3 class="font-bold text-gray-800 dark:text-white text-lg">Ventas Recientes</h3>
-                <a href="{% url 'ventas' %}" class="text-sm text-accent hover:underline font-medium">Ver todo</a>
+                {% if 'ventas' in nx_puede %}<a href="{% url 'ventas' %}" class="text-sm text-accent hover:underline font-medium">Ver todo</a>{% endif %}
             </div>
             <div class="flex-1 space-y-5">
                 

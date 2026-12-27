@@ -9,11 +9,11 @@
             <h2 class="text-2xl md:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">Compras</h2>
             <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Pedidos a proveedores. El stock sube recién cuando marcás lo que llegó.</p>
         </div>
-        <div class="flex flex-wrap gap-2">
+        {% if nx_gerencia %}<div class="flex flex-wrap gap-2">
             <a href="{% url 'compras_reponer' %}" class="px-4 py-2 rounded-xl text-sm font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-300 hover:text-indigo-600">Qué reponer</a>
             <a href="{% url 'ingreso_stock' %}" class="px-4 py-2 rounded-xl text-sm font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-300 hover:text-indigo-600">Ingreso sin pedido</a>
             <a href="{% url 'compra_nueva' %}" class="px-4 py-2 rounded-xl text-sm font-bold text-white bg-gradient-to-br from-indigo-500 to-violet-600 shadow-md shadow-indigo-500/25 hover:shadow-lg transition">＋ Nueva compra</a>
-        </div>
+        </div>{% endif %}
     </div>
 
     <div class="flex flex-col lg:flex-row lg:items-center gap-3">
@@ -33,7 +33,7 @@
     <div class="nx-card overflow-hidden">
         <div class="overflow-x-auto">
             <table class="nx-tabla">
-                <thead><tr><th>N.º</th><th>Proveedor</th><th>Fecha</th><th>Llega</th><th>Estado</th><th class="num">Productos</th><th class="num">Neto</th></tr></thead>
+                <thead><tr><th>N.º</th><th>Proveedor</th><th>Fecha</th><th>Llega</th><th>Estado</th><th class="num">Productos</th>{% if nx_gerencia %}<th class="num">Neto</th>{% endif %}</tr></thead>
                 <tbody>
                 {% for compra in page_obj %}
                 <tr class="cursor-pointer" onclick="if (!event.target.closest('a')) location.href='{% url 'compra_detalle' compra.pk %}'">
@@ -43,10 +43,10 @@
                     <td class="text-slate-500 whitespace-nowrap">{% if compra.pendiente %}{{ compra.fecha_esperada|date:'d/m/Y'|default:'—' }}{% else %}—{% endif %}</td>
                     <td>{% include 'compras/_estado.html' %}</td>
                     <td class="num">{{ compra.renglones }}</td>
-                    <td class="num font-bold">{{ compra.neto|pesos }}</td>
+                    {% if nx_gerencia %}<td class="num font-bold">{{ compra.neto|pesos }}</td>{% endif %}
                 </tr>
                 {% empty %}
-                <tr><td colspan="7" class="nx-vacio">{% if query or estado_actual %}No hay compras con esas condiciones.{% else %}Todavía no hay compras. Cargá la primera con «Nueva compra» o pedísela a Jarvis.{% endif %}</td></tr>
+                <tr><td colspan="7" class="nx-vacio">{% if query or estado_actual %}No hay compras con esas condiciones.{% else %}Todavía no hay compras. {% if nx_gerencia %}Cargá la primera con «Nueva compra» o pedísela a Jarvis.{% endif %}{% endif %}</td></tr>
                 {% endfor %}
                 </tbody>
             </table>

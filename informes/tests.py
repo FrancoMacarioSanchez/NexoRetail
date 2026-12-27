@@ -34,7 +34,7 @@ class RangoTest(TestCase):
 class InformesVistaTest(TestCase):
 
     def setUp(self):
-        self.user = User.objects.create_user('jefe', password='x')
+        self.user = User.objects.create_superuser('jefe', password='x')
         self.client.force_login(self.user)
         cat = Categoria.objects.create(nombre='Albañilería')
         self.prod = Producto.objects.create(nombre='Cemento', precio=100, costo=60, categoria=cat,

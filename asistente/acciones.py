@@ -18,6 +18,7 @@ from compras import servicios as compras
 from compras.models import Compra
 from construccion.calculo import NOMBRE_ROL, ErrorCalculo, calcular_proyecto
 from construccion.views import _mezclas, _productos_obra
+from core.roles import pantallas, puede_accion
 from productos.models import Producto, Proveedor
 from sales.models import DetalleVenta, Envio, Presupuesto, Venta
 
@@ -72,6 +73,8 @@ def ir_a(usuario, p, respuesta):
     destino = DESTINOS.get(texto(p, 'destino'))
     if not destino:
         raise ErrorPedido('No conozco esa pantalla. Decime qué querés hacer y lo resolvemos.')
+    if destino[1] not in pantallas(usuario):
+        raise ErrorPedido(f'Tu rol no tiene acceso a {destino[0]}. Pedíselo a gerencia.')
     return tarjeta(respuesta or f'Eso está en {destino[0]}.', enlaces=[enlace(f'Ir a {destino[0]}', reverse(destino[1]))])
 
 
@@ -808,6 +811,8 @@ def ejecutar(usuario, clave, parametros, respuesta=''):
     accion = ACCIONES.get(clave)
     if not accion:
         raise ErrorPedido('Eso todavía no lo sé hacer. Puedo armar presupuestos, compras, calcular materiales y consultar stock o ventas.')
+    if not puede_accion(usuario, clave):
+        raise ErrorPedido('Tu rol no tiene permiso para eso. Pedíselo a gerencia.')
     try:
         return accion.funcion(usuario, parametros if isinstance(parametros, dict) else {}, respuesta)
     except (ErrorMedidas, ErrorCalculo, compras.ErrorCompra) as e:

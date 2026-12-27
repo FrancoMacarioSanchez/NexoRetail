@@ -138,6 +138,7 @@ MIDDLEWARE = [
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
+    'core.roles.RolMiddleware',  # qué pantallas abre cada rol
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'corex_agent.middleware.TenantSuspendidoMiddleware',  # corralones suspendidos desde el Hub
 ]

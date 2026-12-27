@@ -16,7 +16,7 @@ from .servicios import ErrorCompra, cancelar, compra_repetida, crear_compra, mar
 
 class ComprasBase(TestCase):
     def setUp(self):
-        self.usuario = get_user_model().objects.create_user('compras', password='x')
+        self.usuario = get_user_model().objects.create_superuser('compras', password='x')
         self.proveedor = Proveedor.objects.create(nombre='Ladrillera del Oeste', telefono='011 4555-1234')
         self.ladrillo = Producto.objects.create(nombre='Ladrillo hueco 12x18x33', sku='L12', costo=D('500'), precio=D('800'), stock_actual=100, stock_critico=200)
         self.cal = Producto.objects.create(nombre='Cal hidráulica 25 kg', sku='CAL', costo=D('4000'), precio=D('6000'), stock_actual=50, unidad_medida='BOL')
