@@ -108,7 +108,7 @@ class Command(BaseCommand):
                 vendedores.append(u)
 
         medios = {}
-        for nombre, interno in [("Efectivo", True), ("Transferencia", True), ("Cuenta corriente", True),
+        for nombre, interno in [("Efectivo", True), ("Transferencia", True),
                                 ("Mercado Pago", False), ("Tarjeta de débito", False), ("Tarjeta de crédito", False)]:
             medios[nombre], _ = MedioPago.objects.get_or_create(nombre=nombre, defaults={"permite_comprobante_interno": interno})
 
@@ -183,15 +183,14 @@ class Command(BaseCommand):
 
                 if rnd.random() > 0.7 or (d == 0 and rnd.random() < 0.5):
                     continue  # presupuesto abierto
-                cuenta_corriente = cliente.condicion_fiscal in ("RI", "MT") and rnd.random() < 0.35
-                medio = medios["Cuenta corriente"] if cuenta_corriente else medios[rnd.choice(["Efectivo", "Transferencia"])]
+                medio = medios[rnd.choice(["Efectivo", "Transferencia"])]
                 envio = rnd.random() < 0.55
                 costo_envio = D(rnd.choice([15000, 25000, 35000])) if envio else D(0)
                 venta = Venta.objects.create(
                     presupuesto=pres, vendedor=vendedor, cliente=cliente, costo_total=costo, ganancia_total=neto - costo,
                     iva_total_discriminado=iva, tipo_factura="X", receptor=f"{cliente.nombre} {cliente.apellido or ''}".strip(),
                     costo_envio=costo_envio, medio_pago=medio, punto_venta="0001", totales=total + costo_envio,
-                    estado_pago="IMPAGA" if cuenta_corriente and d < 40 and rnd.random() < 0.6 else "SALDADA")
+                    estado_pago="SALDADA")
                 Venta.objects.filter(pk=venta.pk).update(fecha=momento + timedelta(minutes=rnd.randint(10, 240)))
                 for p, cant in lineas:
                     DetalleVenta.objects.create(venta=venta, producto=p, cantidad=cant, precio_unitario_historico=p.precio)
