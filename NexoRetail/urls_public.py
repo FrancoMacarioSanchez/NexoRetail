@@ -18,6 +18,7 @@ def a_la_landing(request, *args, **kwargs):
 urlpatterns = [
     path('healthz/', healthz),
     path('corex/v1/tenants/<str:schema>/reenviar-invitacion/', hub_api.reenviar_invitacion),
+    path('corex/v1/tenants/<str:schema>/entrada/', hub_api.entrada),
     path('corex/v1/tenants/<str:schema>/blanquear-usuario/', hub_api.blanquear_usuario),
     path('corex/v1/', include('corex_agent.urls')),
     path('admin/', admin.site.urls),

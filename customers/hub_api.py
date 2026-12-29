@@ -13,7 +13,7 @@ from django_tenants.utils import schema_context
 
 from corex_agent.views import _error, _tenant_o_404, api
 
-from .corex import enviar_invitacion
+from .corex import enviar_invitacion, link_acceso
 
 
 def _mandar_acceso(datos, schema, motivo, blanquear=False):
@@ -47,3 +47,20 @@ def reenviar_invitacion(request, datos, schema):
 @api(['POST'])
 def blanquear_usuario(request, datos, schema):
     return _mandar_acceso(datos, schema, 'blanqueo', blanquear=True)
+
+
+@api(['POST'])
+def entrada(request, datos, schema):
+    """A dónde mandar a quien acaba de contratar: crear la contraseña (nueva) o ingresar. No manda mail."""
+    tenant, err = _tenant_o_404(schema)
+    if err:
+        return err
+    with schema_context(tenant.schema_name):
+        usuario = get_user_model().objects.filter(is_active=True, is_superuser=True).order_by('date_joined', 'pk').first()
+        if not usuario:
+            return _error('No hay un usuario administrador', 404)
+        nueva = not usuario.has_usable_password()
+        url = link_acceso(tenant, usuario, nueva)
+    if not url:
+        return _error('El corralón no tiene un dominio principal', 409)
+    return JsonResponse({'ok': True, 'url': url, 'nueva': nueva, 'usuario': usuario.username})
