@@ -119,6 +119,17 @@ def _dominio_principal(tenant):
     return Domain.objects.filter(tenant=tenant, is_primary=True).values_list('domain', flat=True).first()
 
 
+def link_acceso(tenant, usuario, nueva):
+    """Link para definir la contraseña (nueva) o para ingresar. Se llama dentro del schema del corralón."""
+    dominio = _dominio_principal(tenant)
+    if not dominio:
+        return ''
+    if not nueva:
+        return f'https://{dominio}/login/'
+    uid = urlsafe_base64_encode(force_bytes(usuario.pk))
+    return f'https://{dominio}/cuenta/definir/{uid}/{default_token_generator.make_token(usuario)}/'
+
+
 def enviar_invitacion(tenant, usuario, motivo='alta'):
     """
     Manda el link de un solo uso para definir la contraseña (motivo: clave de TEXTOS_INVITACION).
@@ -127,8 +138,7 @@ def enviar_invitacion(tenant, usuario, motivo='alta'):
     dominio = _dominio_principal(tenant)
     if not dominio:
         return False, '', 'El corralón no tiene un dominio principal.'
-    uid = urlsafe_base64_encode(force_bytes(usuario.pk))
-    link = f'https://{dominio}/cuenta/definir/{uid}/{default_token_generator.make_token(usuario)}/'
+    link = link_acceso(tenant, usuario, True)
     if not usuario.email:
         return False, link, f'El usuario {usuario.username} no tiene email cargado.'
     if not getattr(settings, 'EMAIL_HOST', ''):

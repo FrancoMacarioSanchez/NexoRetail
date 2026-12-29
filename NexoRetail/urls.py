@@ -107,7 +107,9 @@ urlpatterns = [
         "cuenta/definir/<uidb64>/<token>/",
         PasswordResetConfirmView.as_view(
             template_name="registration/definir_password.html",
-            success_url="/login/?definida=1",
+            success_url="/",
+            post_reset_login=True,
+            post_reset_login_backend="django.contrib.auth.backends.ModelBackend",
         ),
         name="definir_password",
     ),
